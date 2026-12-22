@@ -9,5 +9,7 @@ all: $(EE_BIN)
 clean:
 	rm -f $(EE_OBJS) $(EE_BIN)
 
+main.o: gfx.h menu.h fundo.h
+
 include $(PS2SDK)/samples/Makefile.pref
 include $(PS2SDK)/samples/Makefile.eeglobal
