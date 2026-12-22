@@ -87,48 +87,72 @@ static void titulo(float x0, float y0, float t, u64 c)
             if (letra[l] & (1 << (14 - i)))
                 rect(x0 + l * t * 4 + (i % 3) * t, y0 + (i / 3) * t, t, t, c);
 }
+static void texto(const char *s, float x, float y, float t, u64 c);
+
+static void janela(float x, float y)
+{
+    rect(x, y, 30, 34, RGB(90, 55, 30));
+    rect(x + 4, y + 4, 22, 26, RGB(120, 150, 160));
+    rect(x + 14, y + 4, 2, 26, RGB(90, 55, 30));
+    rect(x + 4, y + 16, 22, 2, RGB(90, 55, 30));
+}
+static void predio(float x, float y, float w, u64 cor, const char *nome)
+{
+    float k;
+    int n = 0;
+    while (nome[n]) n++;
+    rect(x, y, w, 350 - y, cor);
+    rect(x - 6, y - 8, w + 12, 10, RGB(75, 45, 30));     /* beiral */
+    for (k = x + 16; k + 30 < x + w; k += 48) janela(k, y + 14);
+    rect(x + 8, y + 58, w - 16, 26, RGB(225, 195, 130)); /* placa */
+    texto(nome, x + w / 2 - (n * 4 - 1) * 1.5f, y + 63, 3, RGB(90, 35, 20));
+    rect(x - 4, 270, w + 8, 14, RGB(120, 110, 105));     /* toldo */
+    rect(x + 8, 284, 6, 66, RGB(100, 65, 40));
+    rect(x + w - 14, 284, 6, 66, RGB(100, 65, 40));
+    rect(x + w / 2 - 18, 298, 36, 52, RGB(70, 40, 28));  /* porta */
+}
 static void faroeste(void)
 {
     int i;
     float x;
-    grad(0, 0, 640, 250, RGB(90, 45, 90), RGB(250, 150, 60));
-    grad(0, 250, 640, 198, RGB(250, 150, 60), RGB(120, 55, 30));
-    circ(320, 210, 70, RGBA(255, 220, 120, 40));
-    circ(320, 210, 46, RGB(255, 225, 130));
-    for (i = 0; i < 3; i++) {                   /* mesas */
-        float mx = 20 + i * 240, t = 190 + (i % 2) * 40;
-        rect(mx + 20, t, 90, 340 - t, RGB(140, 65, 50));
-        tri(mx - 30, 340, mx + 20, t, mx + 20, 340, RGB(140, 65, 50));
-        tri(mx + 110, t, mx + 160, 340, mx + 110, 340, RGB(110, 48, 42));
+    grad(0, 0, 640, 200, RGB(150, 120, 190), RGB(255, 190, 150));
+    grad(0, 200, 640, 150, RGB(90, 130, 200), RGB(150, 130, 130));
+    tri(-60, 350, 90, 40, 330, 350, RGB(120, 90, 80));   /* montanhas */
+    tri(20, 350, 190, 110, 340, 350, RGB(145, 112, 95));
+    tri(330, 350, 520, 50, 720, 350, RGB(105, 72, 62));
+    rect(520, 50, 120, 300, RGB(105, 72, 62));
+    predio(20, 150, 150, RGB(175, 65, 45), "TELEGRAFO");
+    predio(455, 100, 130, RGB(200, 185, 80), "SALOON");
+    predio(590, 150, 60, RGB(195, 110, 50), "");
+    rect(0, 270, 22, 80, RGB(140, 100, 55));
+    for (i = 0; i < 2; i++) {                            /* cactos */
+        float cx = 225 + i * 190, cy = 348;
+        u64 v = RGB(55, 115, 60);
+        linha(cx, cy, cx, cy - 55, 10, v);
+        linha(cx, cy - 28, cx - 14, cy - 28, 7, v);
+        linha(cx - 14, cy - 28, cx - 14, cy - 44, 7, v);
+        linha(cx, cy - 36, cx + 13, cy - 36, 7, v);
+        linha(cx + 13, cy - 36, cx + 13, cy - 50, 7, v);
     }
-    rect(0, 340, 640, 108, RGB(175, 105, 55));  /* deserto */
-    for (i = 0; i < 4; i++) {                   /* cactos */
-        float cx = 30 + i * 190, cy = 400 + (i % 2) * 20;
-        u64 v = RGB(45, 100, 60);
-        linha(cx, cy, cx, cy - 70, 12, v);
-        linha(cx, cy - 35, cx - 18, cy - 35, 8, v);
-        linha(cx - 18, cy - 35, cx - 18, cy - 55, 8, v);
-        linha(cx, cy - 45, cx + 17, cy - 45, 8, v);
-        linha(cx + 17, cy - 45, cx + 17, cy - 62, 8, v);
+    grad(0, 350, 640, 98, RGB(195, 150, 100), RGB(140, 100, 65)); /* chao */
+    for (i = 0; i < 2; i++) {                            /* trilhos */
+        float a = 300 + i * 34, b = 230 + i * 150;
+        linha(a, 352, b, 448, 3, RGB(75, 60, 50));
     }
-    x = fmodf(quadro * 1.6f, 760) - 60;         /* bola de feno */
+    x = fmodf(quadro * 1.6f, 760) - 60;                  /* bola de feno */
     for (i = 0; i < 8; i++) {
         float a = quadro * 0.08f + i * 0.785f;
-        linha(x + cosf(a) * 14, 425 + sinf(a) * 14,
-              x - cosf(a + 1) * 14, 425 - sinf(a + 1) * 14, 2, RGB(90, 60, 30));
+        linha(x + cosf(a) * 11, 338 + sinf(a) * 11,
+              x - cosf(a + 1) * 11, 338 - sinf(a + 1) * 11, 2, RGB(110, 75, 35));
     }
 }
-static void madeira(float x1, float x2, float y, int chao)
+static void andar(float x1, float x2, float y)
 {
     float x;
-    if (chao) rect(x1, y + 12, x2 - x1, 98, RGB(95, 55, 35));
-    else {
-        rect(x1 + 12, y + 8, 7, 34, RGB(80, 48, 30));
-        rect(x2 - 19, y + 8, 7, 34, RGB(80, 48, 30));
-    }
-    rect(x1, y, x2 - x1, 12, RGB(165, 105, 55));
-    rect(x1, y, x2 - x1, 3, RGB(215, 150, 85));
-    for (x = x1 + 30; x < x2; x += 30) rect(x, y, 2, 12, RGB(80, 48, 30));
+    rect(x1, y, x2 - x1, 12, RGB(170, 115, 60));
+    rect(x1, y, x2 - x1, 3, RGB(225, 170, 95));
+    for (x = x1 + 24; x < x2; x += 24) rect(x, y, 2, 12, RGB(85, 52, 30));
+    for (x = x1 + 6; x < x2; x += 96) rect(x, y + 12, 6, 16, RGB(95, 60, 35));
 }
 static void chapeu(float x, float y, float s)
 {
@@ -246,8 +270,8 @@ static void painel(Fighter *p, int i)
 {
     float x = i ? 400 : 40;
     u64 cor = i ? RGB(60, 130, 255) : RGB(240, 75, 60);
-    int k, cheio = (p->evo ? p->evo / 6 : p->barra) / 5;
-    int quente = p->pct > 150 ? 0 : 255 - p->pct * 255 / 150;
+    int k, cheio = (p->evo ? 100 : p->barra) / 5;
+    int quente = p->hp * 255 / 100;
 
     grad(x, 366, 200, 66, RGBA(10, 10, 30, 110), RGBA(10, 10, 30, 70));
     rect(x, 366, 200, 3, cor);
@@ -257,7 +281,9 @@ static void painel(Fighter *p, int i)
     if (kit[i] == COWBOY) chapeu(x + 32, 395, 1.1f);
     circ(x + 26, 399, 2.5f, RGB(20, 15, 25));
     circ(x + 38, 399, 2.5f, RGB(20, 15, 25));
-    numero(p->pct, x + 68, 376, RGB(255, quente, quente));
+    numero(p->hp, x + 68, 376, RGB(255, quente, quente));
+    rect(x + 68, 406, 119, 5, RGB(55, 55, 70));   /* barra de vida */
+    rect(x + 68, 406, p->hp * 1.19f, 5, p->hp > 30 ? RGB(80, 220, 90) : RGB(235, 60, 50));
     for (k = 0; k < p->vidas; k++) {            /* coracoes */
         float hx = x + 140 + k * 19;
         circ(hx - 3, 384, 4, cor); circ(hx + 3, 384, 4, cor);
@@ -276,7 +302,7 @@ static void desenhar(void)
     if (tremor) { tremor--; ox = (quadro & 1 ? 1 : -1) * tremor * 0.6f; oy = (quadro & 2 ? 1 : -1) * tremor * 0.3f; }
     for (i = 0; i < 3; i++) {
         const float *pl = plat[fase][i];
-        if (fase == 1) madeira(pl[0], pl[1], pl[2], i == 0);
+        if (fase == 1) { if (i) andar(pl[0], pl[1], pl[2]); }
         else ilha(pl[0], pl[1], pl[2], i ? 40 : 90);
     }
     for (i = 0; i < 2; i++) lutador(&f[i], i);

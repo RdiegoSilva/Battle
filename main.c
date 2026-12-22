@@ -16,7 +16,7 @@ typedef struct {
     int face, jumps, ground;
     int atk, strong, up, hit;   /* ataque em andamento */
     int stun, dodge, cool;
-    int pct, vidas, barra, evo; /* evo = quadros transformado */
+    int hp, vidas, barra, evo; /* evo = transformado ate morrer */
     u16 old;
     float bx, by, bvx, bvy; int bvida; /* bala do cowboy */
 } Fighter;
@@ -32,7 +32,7 @@ static int item = 0, linha_sel = 0, jogadores = 1;
 
 static const float plat[2][3][3] = { /* x1, x2, y */
     { {110, 530, 350}, {150, 260, 260}, {380, 490, 260} },  /* ceu */
-    { {90, 550, 350}, {120, 250, 250}, {370, 520, 280} }    /* faroeste */
+    { {-20, 660, 350}, {0, 200, 245}, {200, 640, 245} }     /* faroeste: 2 andares */
 };
 
 #include "gfx.h"
@@ -43,8 +43,9 @@ static void nascer(int i)
     Fighter *p = &f[i];
     p->x = i ? 420 : 190;  p->y = 150;
     p->vx = p->vy = 0;     p->face = i ? -1 : 1;
-    p->pct = p->atk = p->stun = p->cool = p->evo = 0;
+    p->atk = p->stun = p->cool = p->evo = 0;
     p->bvida = 0;
+    p->hp = 100;
     p->jumps = 1;          p->dodge = 60; /* invencivel ao voltar */
 }
 
@@ -81,7 +82,7 @@ static int cpu(int eu)
     float dx = o->x - p->x, dy = o->y - p->y;
     int b = 0;
     t++;
-    if (p->x < 130 || p->x > 480) {          /* voltar para a arena */
+    if (fase == 0 && (p->x < 130 || p->x > 480)) {          /* voltar para a arena */
         b |= p->x < 320 ? PAD_RIGHT : PAD_LEFT;
         if (p->vy > 2 && (t & 8)) b |= PAD_CROSS;
         return b;
@@ -93,6 +94,7 @@ static int cpu(int eu)
     if (kit[eu] == COWBOY && fabsf(dx) >= 55 && fabsf(dy) < 30 && t % 70 == 0 &&
         (dx > 0) == (p->face > 0))
         b |= PAD_CIRCLE; /* tiro de longe */
+    if (fase == 1 && dy > 60) b |= PAD_DOWN; /* descer de andar */
     if (p->barra >= 100) b |= PAD_TRIANGLE;
     return b;
 }
@@ -102,9 +104,9 @@ static void acertar(Fighter *p, Fighter *o, int dano, float base,
 {
     float forca;
     if (p->evo) dano = dano * 3 / 2;
-    o->pct += dano;
-    if (o->pct > 999) o->pct = 999;
-    forca = base + o->pct * escala;
+    o->hp -= dano;
+    if (o->hp < 0) o->hp = 0;
+    forca = base + (100 - o->hp) * escala;
     if (o->evo) forca *= 0.7f;
     o->vx = up ? dir * 1.5f : dir * forca;
     o->vy = up ? -forca : -forca * 0.45f;
@@ -126,7 +128,6 @@ static void atualizar(int i, int btn)
 
     if (p->cool) p->cool--;
     if (p->dodge) p->dodge--;
-    if (p->evo) p->evo--;
 
     if (p->stun) p->stun--;
     else {
@@ -146,7 +147,7 @@ static void atualizar(int i, int btn)
         }
         if (!p->cool && (novo & PAD_R1)) { p->dodge = 20; p->cool = 45; }
         if ((novo & PAD_TRIANGLE) && p->barra >= 100) {
-            p->evo = 600; p->barra = 0; p->dodge = 30; /* 10 segundos */
+            p->evo = 1; p->barra = 0; p->dodge = 30;
         }
     }
 
@@ -156,6 +157,10 @@ static void atualizar(int i, int btn)
     p->x += p->vx;
     p->y += p->vy;
     p->ground = 0;
+    if (fase == 1) { /* faroeste: paredes, sem buraco */
+        if (p->x < 0) p->x = 0;
+        if (p->x > 640 - W) p->x = 640 - W;
+    }
     for (k = 0; k < 3; k++) {
         if (k && (btn & PAD_DOWN)) continue; /* descer da plataforma */
         if (p->vy >= 0 && antes + H <= plat[fase][k][2] && p->y + H >= plat[fase][k][2] &&
@@ -201,7 +206,7 @@ static void atualizar(int i, int btn)
         }
     }
 
-    if (p->x < -80 || p->x > 720 || p->y > 500 || p->y < -180) {
+    if (p->hp <= 0 || p->x < -80 || p->x > 720 || p->y > 500 || p->y < -180) {
         if (--p->vidas <= 0) vencedor = !i;
         else nascer(i);
     }
