@@ -1,0 +1,29 @@
+name: Compilar BATTLE (PS2)
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: ps2dev/ps2dev:latest
+
+    steps:
+      - name: Instalar make
+        run: apk add --no-cache make
+
+      - name: Baixar o codigo
+        uses: actions/checkout@v5
+
+      - name: Compilar
+        run: |
+          make clean
+          make
+
+      - name: Enviar o ELF
+        uses: actions/upload-artifact@v6
+        with:
+          name: battle-ps2
+          path: battle.elf
+          if-no-files-found: error
