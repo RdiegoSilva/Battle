@@ -16,6 +16,7 @@ static void texto(const char *s, float x, float y, float t, u64 c)
         if (*s >= 'A' && *s <= 'Z') g = az[*s - 'A'];
         else if (*s == '1') g = 0x2C97;
         else if (*s == '2') g = 0x62A7;
+        else if (*s == '3') g = 0x72CF;
         for (i = 0; i < 15; i++)
             if (g & (1 << (14 - i)))
                 rect(x + (i % 3) * t, y + (i / 3) * t, t, t, c);
@@ -51,49 +52,138 @@ static void menu_atualizar(int b1, int b2)
     if (novo & PAD_DOWN) linha_sel = (linha_sel + 1) % 3;
     if (lado) {
         if (linha_sel == 2) fase = !fase;
-        else kit[linha_sel] = !kit[linha_sel];
+        else kit[linha_sel] = (kit[linha_sel] + lado + NKIT) % NKIT;
     }
-    if (jogadores == 2 && (novo2 & (PAD_LEFT | PAD_RIGHT))) kit[1] = !kit[1];
+    if (jogadores == 2 && (novo2 & (PAD_LEFT | PAD_RIGHT)))
+        kit[1] = (kit[1] + ((novo2 & PAD_RIGHT) ? 1 : NKIT - 1)) % NKIT;
     if (novo & (PAD_CROSS | PAD_START)) { reiniciar(); tela = TELA_LUTA; }
+}
+
+static void moldura(float x, float y, float w, float h, float e, u64 c)
+{
+    rect(x, y, w, e, c); rect(x, y + h - e, w, e, c);
+    rect(x, y + e, e, h - 2 * e, c); rect(x + w - e, y + e, e, h - 2 * e, c);
+}
+static void escrito(const char *s, float cx, float y, float t, u64 c)
+{
+    int n = 0;
+    while (s[n]) n++;
+    texto(s, cx - (n * 4 - 1) * t / 2 + 2, y + 2, t, TINTA);
+    texto(s, cx - (n * 4 - 1) * t / 2, y, t, c);
+}
+static void caixa(float x, float y, float w, float h)
+{
+    moldura(x - 3, y - 3, w + 6, h + 6, 3, TINTA);
+    grad(x, y, w, h, RGBA(55, 35, 85, 110), RGBA(15, 10, 35, 118));
+}
+static void exibir(float x, float pe, int i, float escala)   /* boneco parado no menu */
+{
+    Fighter p = {0};
+    p.face = i ? -1 : 1; p.ground = 1;
+    rect(x - 16 * escala, pe - 3, 32 * escala, 6, RGBA(0, 0, 0, 60));
+    boneco(&p, i, x, pe, escala);
+}
+
+/* quadrados dos personagens: P1 vermelho, P2 ou CPU azul */
+#define QX(k) (171 + (k) * 76)
+static void seletor(void)
+{
+    static const char *nome[NKIT] = { "LUTADOR", "COWBOY", "COVEIRO", "MECANICO" };
+    u64 branco = RGB(255, 255, 255), ouro = RGB(255, 205, 50);
+    u64 lado[2] = { RGB(240, 75, 60), RGB(60, 140, 255) };
+    int i, k;
+    escrito("ESCOLHA O PERSONAGEM", 320, 100, 3, branco);
+    for (k = 0; k < NKIT; k++) {                 /* os quadrados */
+        float x = QX(k), y = 156;
+        int dono = kit[0] == k ? 0 : kit[1] == k ? 1 : -1;
+        caixa(x, y, 70, 84);
+        if (dono >= 0)
+            grad(x, y, 70, 84, dono ? RGBA(60, 120, 230, 90) : RGBA(230, 70, 60, 90),
+                 RGBA(20, 10, 40, 40));
+        retrato(x + 35, y + 50, 1.45f, k, dono < 0 ? 0 : dono, 0);
+        moldura(x, y, 70, 84, 2, RGB(160, 140, 190));
+        escrito(nome[k], x + 35, 256, 2, dono >= 0 ? ouro : branco);
+    }
+    for (i = 0; i < 2; i++) {                    /* cursores */
+        float x = QX(kit[i]), y = 156;
+        float d = (i && kit[0] == kit[1]) ? 10 : 5;
+        int ativo = linha_sel == i || (i == 1 && jogadores == 2);
+        u64 c = ativo && (quadro & 16) ? branco : lado[i];
+        const char *etq = !i ? "P1" : jogadores == 1 ? "CPU" : "P2";
+        float tx = i ? x + 56 : x + 14;
+        moldura(x - d, y - d, 70 + 2 * d, 84 + 2 * d, 4, c);
+        rect(tx - 21, 123, 42, 19, lado[i]);
+        escrito(etq, tx, 125, 3, branco);
+    }
+    for (i = 0; i < 2; i++) {                    /* personagem grande de cada lado */
+        float x = i ? 476 : 24;
+        caixa(x, 130, 140, 160);
+        moldura(x, 130, 140, 160, linha_sel == i ? 4 : 2, lado[i]);
+        exibir(x + 70, 278, i, 1.8f);
+        escrito(!i ? "JOGADOR 1" : jogadores == 1 ? "CPU" : "JOGADOR 2", x + 70, 296, 3,
+                linha_sel == i ? ouro : branco);
+    }
+}
+/* miniaturas das fases */
+static void seletor_fase(void)
+{
+    u64 tc = GS_SETREG_RGBAQ(0x80, 0x80, 0x80, 0x80, 0);
+    u64 branco = RGB(255, 255, 255), ouro = RGB(255, 205, 50);
+    int k;
+    escrito("FASE", 118, 347, 4, linha_sel == 2 ? ouro : branco);
+    for (k = 0; k < 2; k++) {
+        float x = 170 + k * 170, y = 320;
+        moldura(x - 3, y - 3, 146, 76, 3, TINTA);
+        gsKit_prim_sprite_texture(gs, k ? &tfaroeste : &tfundo, x, y, 0, 0,
+                                  x + 140, y + 70, 512, 256, 1, tc);
+        if (k) {
+            rect(x + 8, y + 24, 34, 34, RGB(175, 65, 45)); rect(x + 5, y + 22, 40, 4, RGB(235, 205, 150));
+            rect(x + 98, y + 14, 34, 44, RGB(205, 165, 80)); rect(x + 95, y + 12, 40, 4, RGB(235, 205, 150));
+        } else {
+            rect(x + 30, y + 46, 80, 5, RGB(130, 200, 75));
+            tri(x + 30, y + 51, x + 110, y + 51, x + 68, y + 66, RGB(90, 60, 55));
+        }
+        rect(x, y + 55, 140, 15, RGBA(10, 5, 25, 90));
+        escrito(k ? "FAROESTE" : "CEU", x + 70, y + 58, 2, fase == k ? ouro : branco);
+        if (fase == k)
+            moldura(x - 5, y - 5, 150, 80, 4, linha_sel == 2 && (quadro & 16) ? branco : ouro);
+    }
 }
 
 static void menu_desenhar(void)
 {
     static const char *op[3] = { "1 JOGADOR", "2 JOGADORES", "CONTROLES" };
-    static const char *nome[2] = { "LUTADOR", "COWBOY" };
     u64 branco = RGB(255, 255, 255), ouro = RGB(255, 205, 50);
     int i;
     quadro++;
     ox = oy = 0;
-    cenario();                       /* mostra a fase escolhida */
+    camx = 640; camy = 150; cz = 0.5f;
+    cenario();                       /* mostra a fase escolhida inteira */
+    camera_tela();
     rect(0, 0, 640, 448, RGBA(10, 5, 25, 70));
     titulo(207, 43, 10, RGB(40, 15, 35));
     titulo(203, 39, 10, ouro);
 
     if (tela == TELA_MENU) {
-        for (i = 0; i < 3; i++)
-            centro(op[i], 170 + i * 55, 6, i == item ? ouro : branco);
-        texto("X", 120, 170 + item * 55, 6, ouro);
-        centro("X CONFIRMAR", 400, 3, branco);
-    } else if (tela == TELA_PREPARAR) {
         for (i = 0; i < 3; i++) {
-            u64 c = i == linha_sel ? ouro : branco;
-            float y = 120 + i * 40;
-            texto(i == 0 ? "JOGADOR 1" : i == 2 ? "FASE" :
-                  jogadores == 1 ? "CPU" : "JOGADOR 2", 130, y, 4, c);
-            texto(i == 2 ? (fase ? "FAROESTE" : "CEU") : nome[kit[i]], 370, y, 4, c);
+            float y = 152 + i * 58;
+            caixa(190, y, 260, 44);
+            if (i == item) moldura(186, y - 4, 268, 52, 4, ouro);
+            escrito(op[i], 320, y + 10, 5, i == item ? ouro : branco);
         }
-        for (i = 0; i < 2; i++) {    /* previa dos personagens */
-            Fighter p = {0};
-            p.x = i ? 400 : 212; p.y = 270; p.face = i ? -1 : 1; p.ground = 1;
-            lutador(&p, i);
-        }
-        centro("X LUTAR     CIRCULO VOLTAR", 400, 3, branco);
+        exibir(95, 340, 0, 2.3f);
+        exibir(545, 340, 1, 2.3f);
+        escrito("X CONFIRMAR", 320, 400, 3, branco);
+    } else if (tela == TELA_PREPARAR) {
+        seletor();
+        seletor_fase();
+        escrito("X LUTAR     CIRCULO VOLTAR", 320, 412, 3, branco);
     } else {
-        static const char *aj[7] = { "X PULAR", "QUADRADO ATACAR",
-            "CIRCULO GOLPE FORTE", "COWBOY  CIRCULO ATIRA", "R1 ESQUIVAR",
-            "TRIANGULO TRANSFORMAR", "SELECT VOLTA AO MENU" };
-        for (i = 0; i < 7; i++) centro(aj[i], 130 + i * 34, 4, branco);
-        centro("CIRCULO VOLTAR", 400, 3, ouro);
+        static const char *aj[9] = { "TRIANGULO PULAR", "X BATER  3 SEGUIDOS FORTE",
+            "NO AR  BAIXO E X", "QUADRADO ESPECIAL", "CIRCULO AGARRAR", "L1 DEFENDER",
+            "R1 TRANSFORMAR", "R2 SUPER OU MEGAFONE", "SELECT VOLTA AO MENU" };
+        caixa(100, 112, 440, 272);
+        for (i = 0; i < 9; i++) centro(aj[i], 122 + i * 29, 4, branco);
+        escrito("CIRCULO VOLTAR", 320, 400, 3, ouro);
     }
 }

@@ -1,9 +1,12 @@
 #include "fundo.h"
 #define RGBA(r,g,b,a) GS_SETREG_RGBAQ(r,g,b,a,0x00)
 
-static GSTEXTURE tfundo, tnuvem;
+static GSTEXTURE tfundo, tfaroeste, tnuvem;
 static int quadro = 0, tremor = 0;
 static float ox = 0, oy = 0;            /* tremor da tela */
+static float camx = 320, camy = 240, cz = 1;   /* camera; (320,240,1) = tela */
+#define PX(x) (((x) - camx) * cz + 320 + ox)
+#define PY(y) (((y) - camy) * cz + 240 + oy)
 static struct { float x, y, vx, vy; int vida; } fa[48];
 
 static void tex_init(GSTEXTURE *t, int w, int h, u32 *pix)
@@ -20,6 +23,7 @@ static void gfx_init(void)
     gsKit_set_primalpha(gs, GS_SETREG_ALPHA(0, 1, 0, 1, 0), 0);
     gsKit_set_test(gs, GS_ATEST_OFF);
     tex_init(&tfundo, 512, 256, fundo_pix);
+    tex_init(&tfaroeste, 512, 256, faroeste_pix);
     tex_init(&tnuvem, 256, 64, nuvem_pix);
 }
 static void faiscas(float x, float y)
@@ -35,18 +39,24 @@ static void faiscas(float x, float y)
 }
 static void rect(float x, float y, float w, float h, u64 c)
 {
-    gsKit_prim_sprite(gs, x + ox, y + oy, x + w + ox, y + h + oy, 1, c);
+    float a = PX(x), b = PY(y), d = PX(x + w), e = PY(y + h);
+    if (d < 0 || a > 640 || e < 0 || b > 448) return;
+    gsKit_prim_sprite(gs, a, b, d, e, 1, c);
 }
 static void tri(float ax, float ay, float bx, float by, float cx, float cy, u64 c)
 {
-    gsKit_prim_triangle(gs, ax + ox, ay + oy, bx + ox, by + oy, cx + ox, cy + oy, 1, c);
+    ax = PX(ax); bx = PX(bx); cx = PX(cx);
+    ay = PY(ay); by = PY(by); cy = PY(cy);
+    if ((ax < 0 && bx < 0 && cx < 0) || (ax > 640 && bx > 640 && cx > 640) ||
+        (ay < 0 && by < 0 && cy < 0) || (ay > 448 && by > 448 && cy > 448)) return;
+    gsKit_prim_triangle(gs, ax, ay, bx, by, cx, cy, 1, c);
 }
 static void circ(float x, float y, float r, u64 c)
 {
-    int i;
+    int i, n = r * cz > 14 ? 24 : r * cz > 3 ? 12 : 6;
     float px = r, py = 0;
-    for (i = 1; i <= 12; i++) {
-        float nx = cosf(i * 0.5236f) * r, ny = sinf(i * 0.5236f) * r;
+    for (i = 1; i <= n; i++) {
+        float nx = cosf(i * 6.2832f / n) * r, ny = sinf(i * 6.2832f / n) * r;
         tri(x, y, x + px, y + py, x + nx, y + ny, c);
         px = nx; py = ny;
     }
@@ -61,7 +71,9 @@ static void linha(float ax, float ay, float bx, float by, float e, u64 c)
 }
 static void grad(float x, float y, float w, float h, u64 a, u64 b)
 {
-    gsKit_prim_quad_gouraud(gs, x+ox, y+oy, x+w+ox, y+oy, x+ox, y+h+oy, x+w+ox, y+h+oy, 1, a, a, b, b);
+    float x0 = PX(x), y0 = PY(y), x1 = PX(x + w), y1 = PY(y + h);
+    if (x1 < 0 || x0 > 640 || y1 < 0 || y0 > 448) return;
+    gsKit_prim_quad_gouraud(gs, x0, y0, x1, y0, x0, y1, x1, y1, 1, a, a, b, b);
 }
 static void numero(int n, float x, float y, u64 c)
 {
@@ -89,198 +101,43 @@ static void titulo(float x0, float y0, float t, u64 c)
 }
 static void texto(const char *s, float x, float y, float t, u64 c);
 
-static void janela(float x, float y)
-{
-    rect(x, y, 30, 34, RGB(90, 55, 30));
-    rect(x + 4, y + 4, 22, 26, RGB(120, 150, 160));
-    rect(x + 14, y + 4, 2, 26, RGB(90, 55, 30));
-    rect(x + 4, y + 16, 22, 2, RGB(90, 55, 30));
-}
-static void predio(float x, float y, float w, u64 cor, const char *nome)
-{
-    float k;
-    int n = 0;
-    while (nome[n]) n++;
-    rect(x, y, w, 350 - y, cor);
-    rect(x - 6, y - 8, w + 12, 10, RGB(75, 45, 30));     /* beiral */
-    for (k = x + 16; k + 30 < x + w; k += 48) janela(k, y + 14);
-    rect(x + 8, y + 58, w - 16, 26, RGB(225, 195, 130)); /* placa */
-    texto(nome, x + w / 2 - (n * 4 - 1) * 1.5f, y + 63, 3, RGB(90, 35, 20));
-    rect(x - 4, 270, w + 8, 14, RGB(120, 110, 105));     /* toldo */
-    rect(x + 8, 284, 6, 66, RGB(100, 65, 40));
-    rect(x + w - 14, 284, 6, 66, RGB(100, 65, 40));
-    rect(x + w / 2 - 18, 298, 36, 52, RGB(70, 40, 28));  /* porta */
-}
-static void faroeste(void)
-{
-    int i;
-    float x;
-    grad(0, 0, 640, 200, RGB(150, 120, 190), RGB(255, 190, 150));
-    grad(0, 200, 640, 150, RGB(90, 130, 200), RGB(150, 130, 130));
-    tri(-60, 350, 90, 40, 330, 350, RGB(120, 90, 80));   /* montanhas */
-    tri(20, 350, 190, 110, 340, 350, RGB(145, 112, 95));
-    tri(330, 350, 520, 50, 720, 350, RGB(105, 72, 62));
-    rect(520, 50, 120, 300, RGB(105, 72, 62));
-    predio(20, 150, 150, RGB(175, 65, 45), "TELEGRAFO");
-    predio(455, 100, 130, RGB(200, 185, 80), "SALOON");
-    predio(590, 150, 60, RGB(195, 110, 50), "");
-    rect(0, 270, 22, 80, RGB(140, 100, 55));
-    for (i = 0; i < 2; i++) {                            /* cactos */
-        float cx = 225 + i * 190, cy = 348;
-        u64 v = RGB(55, 115, 60);
-        linha(cx, cy, cx, cy - 55, 10, v);
-        linha(cx, cy - 28, cx - 14, cy - 28, 7, v);
-        linha(cx - 14, cy - 28, cx - 14, cy - 44, 7, v);
-        linha(cx, cy - 36, cx + 13, cy - 36, 7, v);
-        linha(cx + 13, cy - 36, cx + 13, cy - 50, 7, v);
-    }
-    grad(0, 350, 640, 98, RGB(195, 150, 100), RGB(140, 100, 65)); /* chao */
-    for (i = 0; i < 2; i++) {                            /* trilhos */
-        float a = 300 + i * 34, b = 230 + i * 150;
-        linha(a, 352, b, 448, 3, RGB(75, 60, 50));
-    }
-    x = fmodf(quadro * 1.6f, 760) - 60;                  /* bola de feno */
-    for (i = 0; i < 8; i++) {
-        float a = quadro * 0.08f + i * 0.785f;
-        linha(x + cosf(a) * 11, 338 + sinf(a) * 11,
-              x - cosf(a + 1) * 11, 338 - sinf(a + 1) * 11, 2, RGB(110, 75, 35));
-    }
-}
-static void andar(float x1, float x2, float y)
-{
-    float x;
-    rect(x1, y, x2 - x1, 12, RGB(170, 115, 60));
-    rect(x1, y, x2 - x1, 3, RGB(225, 170, 95));
-    for (x = x1 + 24; x < x2; x += 24) rect(x, y, 2, 12, RGB(85, 52, 30));
-    for (x = x1 + 6; x < x2; x += 96) rect(x, y + 12, 6, 16, RGB(95, 60, 35));
-}
-static void chapeu(float x, float y, float s)
-{
-    u64 c = RGB(120, 75, 40);
-    rect(x - 17 * s, y - 8 * s, 34 * s, 4 * s, c);
-    rect(x - 9 * s, y - 19 * s, 18 * s, 11 * s, c);
-    rect(x - 9 * s, y - 11 * s, 18 * s, 3 * s, RGB(40, 25, 20));
-}
-static void cenario(void)
-{
-    u64 tc = GS_SETREG_RGBAQ(0x80, 0x80, 0x80, 0x80, 0);
-    int i, k;
-    if (fase == 1) { faroeste(); return; }
-    gsKit_prim_sprite_texture(gs, &tfundo, 0, 0, 0, 0, 640, 448, 512, 256, 1, tc);
-    for (k = 0; k < 2; k++) {                   /* duas camadas de nuvens */
-        float d = fmodf(quadro * (k ? 0.45f : 0.2f) + k * 300, 640);
-        for (i = -1; i < 1; i++)
-            gsKit_prim_sprite_texture(gs, &tnuvem, d + i * 640, 30 + k * 90, 0, 0,
-                                      d + i * 640 + 640, 150 + k * 90, 256, 64, 1, tc);
-    }
-    for (i = 0; i < 5; i++) {                   /* passaros */
-        float x = fmodf(quadro * 0.8f + i * 37, 720) - 40;
-        float y = 90 + (i % 3) * 14 + sinf(quadro * 0.02f + i) * 8;
-        float a = sinf(quadro * 0.2f + i * 2) * 5;
-        linha(x - 8, y - a, x, y, 2, RGB(30, 20, 40));
-        linha(x, y, x + 8, y - a, 2, RGB(30, 20, 40));
-    }
-    for (i = 0; i < 26; i++) {                  /* brilho na agua */
-        float a = sinf(quadro * 0.07f + i * 1.7f);
-        if (a > 0)
-            rect(360 + (i * 53) % 150 + a * 6, 366 + (i * 29) % 60, 6 + a * 14, 2,
-                 RGBA(255, 220, 160, (int)(a * 80)));
-    }
-    for (i = 0; i < 18; i++) {                  /* vagalumes */
-        float x = fmodf(i * 97 + sinf(quadro * 0.01f + i) * 30 + 640, 640);
-        float y = 420 - fmodf(quadro * 0.3f + i * 31, 150);
-        float a = 0.5f + 0.5f * sinf(quadro * 0.08f + i);
-        circ(x, y, 4, RGBA(255, 240, 120, (int)(a * 30)));
-        circ(x, y, 1.5f, RGBA(255, 255, 180, (int)(a * 128)));
-    }
-}
-static void ilha(float x1, float x2, float y, float h)
-{
-    float m = (x1 + x2) / 2, x;
-    tri(x1, y + 8, x2, y + 8, m - 20, y + h, RGB(70, 46, 42));
-    tri(x1 + 30, y + 8, x2 - 10, y + 8, m + 40, y + h * 0.75f, RGB(96, 64, 52));
-    grad(x1, y + 4, x2 - x1, 12, RGB(130, 88, 60), RGB(70, 46, 42));
-    grad(x1 - 3, y, x2 - x1 + 6, 8, RGB(140, 200, 80), RGB(50, 110, 55));
-    for (x = x1; x < x2; x += 9)                /* grama ao vento */
-        tri(x, y, x + 5, y, x + 3 + sinf(quadro * 0.05f + x) * 3, y - 6, RGB(120, 185, 70));
-}
+#include "cenario.h"
+#include "personagem.h"
 static void lutador(Fighter *p, int i)
 {
-    static const u8 base[2][3] = { {215, 60, 50}, {45, 105, 225} };
-    int ev = p->evo > 0;
-    u64 cor = ev ? RGB(245, 185, 35) : RGB(base[i][0], base[i][1], base[i][2]);
-    u64 esc = RGB(base[i][0] / 2, base[i][1] / 2, base[i][2] / 2);
-    u64 pele = RGB(245, 200, 160), preto = RGB(20, 15, 25);
-    float s = ev ? 1.25f : 1.0f, d = p->face;
     float x = p->x + W / 2, pe = p->y + H;
-    float anda = (p->ground && fabsf(p->vx) > 1) ? sinf(quadro * 0.35f) * 9 : 0;
-    float ar = p->ground ? 0 : 7, resp = sinf(quadro * 0.08f) * 1.2f;
-    float quad = pe - 16 * s, omb = pe - 31 * s + resp, cab = pe - 40 * s + resp;
-    int soco = p->atk && p->atk <= (p->strong ? 10 : 8), k;
-
-    if (p->ground) rect(x - 16, pe - 2, 32, 4, RGBA(0, 0, 0, 60));
-    if (ev) {                                   /* aura e asas */
-        float bate = sinf(quadro * 0.25f) * 8;
-        for (k = 3; k > 0; k--)
-            circ(x, pe - 25, 20 + k * 7 + bate / 3, RGBA(255, 210, 60, 18));
-        tri(x - 4, omb, x - 36, omb - 24 + bate, x - 24, omb + 14, RGBA(255, 250, 220, 110));
-        tri(x + 4, omb, x + 36, omb - 24 + bate, x + 24, omb + 14, RGBA(255, 250, 220, 110));
+    if (p->ground) {                                    /* sombra */
+        circ(x - 6, pe, 6, RGBA(0, 0, 0, 30)); circ(x + 6, pe, 6, RGBA(0, 0, 0, 30));
+        rect(x - 13, pe - 2, 26, 4, RGBA(0, 0, 0, 55));
     }
-    if ((p->dodge & 4)) return;                 /* pisca ao esquivar */
-
-    linha(x - d * 4, quad, x - d * 7 - anda, pe - 3 - ar, 8 * s, esc);
-    linha(x - d * 3, omb, x - d * 13 + anda, omb + 11 * s, 6 * s, esc);
-    linha(x, omb, x, quad, 17 * s, cor);
-    rect(x - 8 * s, quad - 3, 16 * s, 4, preto);
-    linha(x + d * 4, quad, x + d * 7 + anda, pe - 3 - ar * 1.6f, 8 * s, cor);
-    tri(x - d * 5, omb, x - d * (24 + fabsf(p->vx) * 3), omb + 4 + sinf(quadro * 0.3f) * 5,
-        x - d * 6, omb + 9, esc);               /* cachecol */
-
-    circ(x, cab, 11 * s, pele);
-    if (kit[i] == COWBOY) {
-        tri(x - 9 * s, omb, x - 2, omb, x - 5 * s, quad, RGB(110, 70, 40)); /* colete */
-        tri(x + 9 * s, omb, x + 2, omb, x + 5 * s, quad, RGB(110, 70, 40));
-        chapeu(x, cab, s);
-    } else {
-    for (k = -1; k <= 1; k++)                   /* cabelo / chifres */
-        tri(x + k * 7 - 5, cab - 6 * s, x + k * 7 + 5, cab - 6 * s,
-            x + k * 9 - d * 6, cab - (ev ? 26 : 18), cor);
-    rect(x - 11 * s, cab - 7 * s, 22 * s, 5 * s, cor);
-    }
-    circ(x + d * 5, cab + 1, 3, RGB(255, 255, 255));
-    circ(x + d * 6, cab + 1, 1.5f, preto);
-
-    if (kit[i] == COWBOY && p->atk && p->strong) { /* revolver */
-        float hx = p->up ? x + d * 4 : x + d * 22, hy = p->up ? omb - 22 : omb + 2;
-        linha(x + d * 3, omb, hx, hy, 7 * s, cor);
-        linha(hx, hy, hx + (p->up ? 0 : d * 13), hy - (p->up ? 13 : 0), 5, preto);
-        circ(hx, hy, 5 * s, pele);
-    } else if (soco) {
-        float hx = p->up ? x + d * 4 : x + d * 40, hy = p->up ? omb - 34 : omb + 2;
-        for (k = 3; k > 0; k--)
-            circ(hx, hy, 5 + k * (p->strong ? 5 : 3), RGBA(255, 240, 180, 30));
-        linha(x + d * 3, omb, hx, hy, 7 * s, cor);
-        circ(hx, hy, 6 * s, pele);
-    } else {
-        linha(x + d * 3, omb, x + d * 12 - anda, omb + 10 * s, 6 * s, cor);
-        circ(x + d * 12 - anda, omb + 10 * s, 4 * s, pele);
-    }
+    if ((p->dodge & 4) && !p->trans) return;            /* pisca ao esquivar */
+    boneco(p, i, x, pe, 1.0f);
 }
+#define TINTA_HUD RGB(22, 14, 30)
 static void painel(Fighter *p, int i)
 {
     float x = i ? 400 : 40;
     u64 cor = i ? RGB(60, 130, 255) : RGB(240, 75, 60);
-    int k, cheio = (p->evo ? 100 : p->barra) / 5;
+    int k, cheio = (p->evo == 2 ? 100 : p->barra) / 5;
     int quente = p->hp * 255 / 100;
 
     grad(x, 366, 200, 66, RGBA(10, 10, 30, 110), RGBA(10, 10, 30, 70));
     rect(x, 366, 200, 3, cor);
-    circ(x + 32, 397, 24, cor);
-    circ(x + 32, 399, 17, RGB(245, 200, 160));
-    rect(x + 15, 386, 34, 8, cor);
-    if (kit[i] == COWBOY) chapeu(x + 32, 395, 1.1f);
-    circ(x + 26, 399, 2.5f, RGB(20, 15, 25));
-    circ(x + 38, 399, 2.5f, RGB(20, 15, 25));
+    rect(x + 6, 373, 54, 54, TINTA_HUD);                /* retrato quadrado */
+    rect(x + 8, 375, 50, 50, cor);
+    grad(x + 11, 378, 44, 44, RGB(60, 50, 90), RGB(30, 24, 50));
+    retrato(x + 33, 405, 1.15f, kit[i], i, p->evo);
+    rect(x + 46, 413, 14, 15, TINTA_HUD);                /* forma atual */
+    texto(p->evo == 2 ? "3" : p->evo ? "2" : "1", x + 50, 415.5f, 2,
+          p->evo == 2 ? RGB(130, 240, 255) : p->evo ? RGB(255, 205, 50) : RGB(255, 255, 255));
+    if (p->barra >= 100 && p->evo < 2 && (quadro & 16) && (i == 0 || jogadores == 2) && !p->trans)
+        texto("APERTE R1", x + 68, 351, 3, RGB(255, 230, 90));
+    if (kit[i] == COVEIRO || kit[i] == MECANICO) {      /* barra do super */
+        rect(x + 68, 426, 119, 4, RGB(55, 55, 70));
+        rect(x + 68, 426, p->super * 1.19f, 4, RGB(185, 100, 255));
+        if (p->super >= 100 && (quadro & 16) && (i == 0 || jogadores == 2))
+            texto(kit[i] == COVEIRO ? "R2 SUPER" : "R2 MEGAFONE", x + 68, 337, 3, RGB(215, 160, 255));
+    }
     numero(p->hp, x + 68, 376, RGB(255, quente, quente));
     rect(x + 68, 406, 119, 5, RGB(55, 55, 70));   /* barra de vida */
     rect(x + 68, 406, p->hp * 1.19f, 5, p->hp > 30 ? RGB(80, 220, 90) : RGB(235, 60, 50));
@@ -293,25 +150,157 @@ static void painel(Fighter *p, int i)
         rect(x + 68 + k * 6, 414, 5, 10, k >= cheio ? RGB(55, 55, 70) :
              (p->barra >= 100 && (quadro & 8)) ? RGB(255, 255, 255) : RGB(255, 200, 40));
 }
+static void camera_tela(void) { camx = 320; camy = 240; cz = 1; }
+
+/* segue os dois lutadores, afastando quando eles se separam */
+static void seguir(void)
+{
+    float x[2], y[2], z, zy, tx, ty, v = 0.09f;
+    int i;
+    for (i = 0; i < 2; i++) {
+        x[i] = fminf(fmaxf(f[i].x + W / 2, 0), MUNDO);
+        y[i] = fminf(fmaxf(f[i].y + H / 2, -60), 430);
+    }
+    z = 640 / (fabsf(x[1] - x[0]) + 270);
+    zy = 330 / (fabsf(y[1] - y[0]) + 190);
+    z = fminf(fmaxf(fminf(z, zy), 0.52f), 1.3f);
+    tx = (x[0] + x[1]) / 2;
+    ty = (y[0] + y[1]) / 2 - 20 / z;
+    cz += (z - cz) * v;
+    tx = fminf(fmaxf(tx, 320 / cz), MUNDO - 320 / cz);
+    camx += (tx - camx) * v;
+    camy += (ty - camy) * v;
+}
+
+/* transformacao: efeitos em volta do lutador, sem parar a luta nem mexer na camera */
+static void escrito_mundo(const char *s, float x, float y, float t, u64 c)
+{
+    int n = 0;
+    while (s[n]) n++;
+    x -= (n * 4 - 1) * t / 2;
+    texto(s, x + 1.5f, y + 1.5f, t, TINTA_HUD);
+    texto(s, x, y, t, c);
+}
+static void evolucao(int i)
+{
+    Fighter *p = &f[i];
+    int k, j, t = TRANS - p->trans, depois = p->trans <= TRANS / 2;
+    int nivel = p->evo + !depois;
+    float x = p->x + W / 2, y = p->y + H / 2, pe = p->y + H, larg, d;
+    int r = nivel == 2 ? 120 : 255, g = 210, b = nivel == 2 ? 255 : 60;
+
+    larg = depois ? p->trans * 1.3f : t * 1.3f;     /* coluna de luz */
+    for (k = 1; k <= 3; k++)
+        rect(x - larg * k / 3, pe - 150, larg * k * 2 / 3, 150, RGBA(r, g, b, 28));
+    for (k = 0; k < 2; k++) {                       /* aneis nos pes */
+        float a = fmodf(t * 2.0f + k * 24, 48);
+        for (j = 0; j < 16; j++) {
+            float u = j * 0.3927f;
+            linha(x + cosf(u) * a, pe + sinf(u) * a * .25f,
+                  x + cosf(u + .39f) * a, pe + sinf(u + .39f) * a * .25f, 2,
+                  RGBA(r, g, b, (int)(120 - a * 2)));
+        }
+    }
+    boneco(p, i, x, pe, 1.0f);
+    for (k = 0; k < 14; k++) {                      /* particulas entram e depois saem */
+        float u = k * 0.449f + t * 0.05f;
+        d = depois ? (TRANS / 2 - p->trans) * 3.0f + 8 : (p->trans - TRANS / 2) * 2.0f + 10;
+        circ(x + cosf(u) * d, y + sinf(u) * d, 2.0f, RGB(r, g, b));
+    }
+    d = p->trans - TRANS / 2; if (d < 0) d = -d;
+    if (d < 7) circ(x, y, 26 + (7 - d) * 3, RGBA(255, 255, 255, (int)(7 - d) * 15));
+    if (depois) {
+        escrito_mundo(nivel == 2 ? "FORMA 3" : "FORMA 2", x, pe - 98, 3, RGB(r, g, b));
+        escrito_mundo(kit[i] == COWBOY ? (nivel == 2 ? "CALIBRE 12" : "2 PISTOLAS")
+                      : kit[i] == COVEIRO ? (nivel == 2 ? "MAIS MORCEGOS" : "DASH RAPIDO")
+                      : kit[i] == MECANICO ? (nivel == 2 ? "CHAVE MESTRA" : "MAIS ALCANCE")
+                                      : (nivel == 2 ? "SUPER PODER" : "PODER DUPLO"), x, pe - 80, 2,
+                      RGB(255, 255, 255));
+    }
+}
+
+static void morcego(float x, float y, float fase_asa, int i)
+{
+    float a = sinf(fase_asa) * 7;
+    u64 asa = RGB(48, 26, 66), olho = i ? RGB(110, 220, 255) : RGB(255, 80, 70);
+    int k;
+    circ(x, y, 13, i ? RGBA(90, 140, 255, 30) : RGBA(255, 70, 90, 30));
+    for (k = -1; k <= 1; k += 2) {
+        tri(x, y - 2, x + k * 18, y - 6 - a, x + k * 6, y + 4, asa);
+        tri(x + k * 18, y - 6 - a, x + k * 13, y + 3 - a * .5f, x + k * 6, y + 4, asa);
+        tri(x + k * 2, y - 4, x + k * 6, y - 11, x + k * 6, y - 2, asa);       /* orelhas */
+        circ(x + k * 2.5f, y - 1, 1.5f, olho);
+    }
+    circ(x, y + 1, 5, asa);
+    circ(x - 2.5f, y - 1, 1.5f, olho); circ(x + 2.5f, y - 1, 1.5f, olho);
+}
+
 static void desenhar(void)
 {
-    int i;
+    int i, k;
     quadro++;
     ox = oy = 0;
-    cenario();
+    seguir();
     if (tremor) { tremor--; ox = (quadro & 1 ? 1 : -1) * tremor * 0.6f; oy = (quadro & 2 ? 1 : -1) * tremor * 0.3f; }
-    for (i = 0; i < 3; i++) {
+    cenario();
+    for (i = 0; i < NPLAT; i++) {
         const float *pl = plat[fase][i];
         if (fase == 1) { if (i) andar(pl[0], pl[1], pl[2]); }
-        else ilha(pl[0], pl[1], pl[2], i ? 40 : 90);
+        else ilha(pl[0], pl[1], pl[2], i ? 40 : 110);
     }
     for (i = 0; i < 2; i++) lutador(&f[i], i);
-    for (i = 0; i < 2; i++)
-        if (f[i].bvida) {
-            linha(f[i].bx - f[i].bvx * 2, f[i].by - f[i].bvy * 2, f[i].bx, f[i].by, 3,
-                  RGBA(255, 240, 180, 70));
-            circ(f[i].bx, f[i].by, 4, RGB(255, 230, 90));
+    for (i = 0; i < 2; i++) {                           /* marca de quem e quem */
+        float x = f[i].x + W / 2, y = f[i].y - 30 - f[i].evo * 6;
+        if (!f[i].trans)
+            tri(x - 6, y, x + 6, y, x, y + 7, i ? RGB(60, 140, 255) : RGB(240, 75, 60));
+        for (k = 0; k < 6; k++)
+            if (f[i].bala[k].vida) {
+                float bx = f[i].bala[k].x, by = f[i].bala[k].y;
+                float vx = f[i].bala[k].vx, vy = f[i].bala[k].vy;
+                if (kit[i] == COWBOY) {
+                    linha(bx - vx * 2, by - vy * 2, bx, by, 3, RGBA(255, 240, 180, 70));
+                    circ(bx, by, f[i].evo == 2 ? 3 : 4, RGB(255, 230, 90));
+                } else if (kit[i] == LUTADOR) {         /* poder de energia */
+                    float r = f[i].bala[k].peso > 1 ? 17 : 7;
+                    int cr = i ? 90 : 255, cg = i ? 190 : 130, cb = i ? 255 : 60;
+                    for (int j = 3; j > 0; j--) {
+                        circ(bx - vx * j, by - vy * j, r * (1 - j * 0.18f), RGBA(cr, cg, cb, 40));
+                    }
+                    circ(bx, by, r + 4 + sinf(quadro * 0.7f) * 2, RGBA(cr, cg, cb, 60));
+                    circ(bx, by, r, RGB(cr, cg, cb));
+                    circ(bx, by, r * 0.55f, RGB(255, 255, 235));
+                }
+            }
+        for (k = 0; k < 18; k++)                        /* morcegos */
+            if (f[i].morcego[k].vida && !f[i].morcego[k].espera)
+                morcego(f[i].morcego[k].x, f[i].morcego[k].y, quadro * 0.6f + k, i);
+        if (f[i].soando && f[i].soando <= 16) {         /* ondas do megafone */
+            float x = f[i].x + W / 2 + f[i].face * 30, y = f[i].y + 14;
+            for (k = 0; k < 3; k++) {
+                float r = (16 - f[i].soando) * 11 + k * 22 + f[i].evo * 10;
+                for (int j = -4; j < 4; j++)
+                    linha(x + f[i].face * cosf(j * .15f) * r, y + sinf(j * .15f) * r,
+                          x + f[i].face * cosf((j + 1) * .15f) * r, y + sinf((j + 1) * .15f) * r,
+                          3, RGBA(140, 250, 230, 100));
+            }
         }
+        if (f[i].paralisado)                            /* estrelas girando */
+            for (k = 0; k < 4; k++) {
+                float a = quadro * 0.15f + k * 1.571f;
+                circ(f[i].x + W / 2 + cosf(a) * 18, f[i].y - 8 + sinf(a) * 6, 3,
+                     RGB(140, 250, 230));
+            }
+        if (f[i].defendendo) {                          /* escudo: encolhe com a guarda */
+            float r = 16 + f[i].guarda * 0.2f, x = f[i].x + W / 2, y = f[i].y + H / 2 - 4;
+            u64 c = i ? RGBA(90, 180, 255, 55) : RGBA(255, 110, 90, 55);
+            circ(x, y, r, c);
+            for (k = 0; k < 24; k++) {
+                float a = k * 0.2618f;
+                linha(x + cosf(a) * r, y + sinf(a) * r, x + cosf(a + .262f) * r,
+                      y + sinf(a + .262f) * r, 2, RGBA(235, 250, 255, 110));
+            }
+        }
+    }
     for (i = 0; i < 48; i++)
         if (fa[i].vida) {
             fa[i].vida--;
@@ -319,15 +308,28 @@ static void desenhar(void)
                   RGB(255, 230, 120));
             fa[i].x += fa[i].vx; fa[i].y += fa[i].vy;
         }
+    for (i = 0; i < 2; i++) if (f[i].trans) evolucao(i);
     ox = oy = 0;
-    titulo(254, 16, 6, RGB(40, 15, 35));
-    titulo(251, 13, 6, RGB(255, 205, 50));
-    for (i = 0; i < 2; i++) painel(&f[i], i);
-    if (vencedor >= 0) {
-        rect(0, 0, 640, 448, RGBA(0, 0, 0, 70));
-        titulo(204, 80, 10, vencedor ? RGB(60, 130, 255) : RGB(240, 75, 60));
-        ox = 320 - (f[vencedor].x + W / 2); oy = 240 - (f[vencedor].y + H);
-        lutador(&f[vencedor], vencedor);
-        ox = oy = 0;
+    {                                                   /* daqui em diante: tela fixa */
+        float sx = camx, sy = camy, sz = cz;
+        camera_tela();
+        for (i = 0; i < 2; i++) {                       /* seta para quem saiu da tela */
+            float x = (f[i].x + W / 2 - sx) * sz + 320, y = (f[i].y + H / 2 - sy) * sz + 240;
+            if (x < 0 || x > 640 || y < 0) {
+                float ax = fminf(fmaxf(x, 18), 622), ay = fminf(fmaxf(y, 60), 340);
+                circ(ax, ay, 13, TINTA_HUD);
+                circ(ax, ay, 10, i ? RGB(60, 140, 255) : RGB(240, 75, 60));
+            }
+        }
+        titulo(254, 16, 6, RGB(40, 15, 35));
+        titulo(251, 13, 6, RGB(255, 205, 50));
+        for (i = 0; i < 2; i++) painel(&f[i], i);
+        if (vencedor >= 0) {
+            rect(0, 0, 640, 448, RGBA(0, 0, 0, 70));
+            titulo(204, 80, 10, vencedor ? RGB(60, 130, 255) : RGB(240, 75, 60));
+            cz = 1.8f; camx = f[vencedor].x + W / 2; camy = f[vencedor].y + 10;
+            lutador(&f[vencedor], vencedor);
+        }
+        camx = sx; camy = sy; cz = sz;
     }
 }
