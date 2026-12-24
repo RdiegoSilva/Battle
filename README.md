@@ -1,4 +1,4 @@
-# CHAPOLIN FIGHT — pacote low-poly 3D
+# COMBATE ARENA — pacote low-poly 3D
 
 ## Atualizacoes
 - Os sete personagens jogaveis agora passam pelo mesmo renderizador poligonal 3D low-poly.

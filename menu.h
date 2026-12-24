@@ -143,7 +143,6 @@ static void seletor(void)
     static const char *nome[NKIT] = { "BRUCE", "COWBOY", "VAMPIRO", "CHAPOLIN", "NINJA", "LOBISOMEM", "BRUXA" };
     u64 branco = RGB(255, 255, 255), metal = RGB(105, 112, 150), fio = RGB(175, 180, 210);
     u64 cor[2] = { RGB(215, 35, 45), RGB(45, 90, 215) };
-    u64 tc = GS_SETREG_RGBAQ(0x80, 0x80, 0x80, 0x80, 0);
     int i, k;
     grad(0, 0, 640, 448, RGB(18, 18, 62), RGB(28, 30, 100));
     for (i = 0; i < 448; i += 6) rect(0, i, 640, 1, RGBA(0, 0, 0, 30));
@@ -159,14 +158,9 @@ static void seletor(void)
 
     for (k = 0; k < NKIT; k++) {
         float x = 10 + k * 90, y = 84;
-        if (k == MECANICO) {
-            grad(x, y, 82, 188, RGB(40, 46, 100), RGB(22, 24, 62));
-            retrato(x + 41, y + 112, 1.6f, k, kit[1] == k, 0);
-        } else {
-            float u = (k < MECANICO ? k : k - 1) * 84;
-            gsKit_prim_sprite_texture(gs, &tretratos, x, y, u, 0,
-                                      x + 82, y + 188, u + 82, 188, 1, tc);
-        }
+        grad(x, y, 82, 188, RGB(40, 46, 100), RGB(22, 24, 62));
+        if (k == MECANICO) retrato(x + 41, y + 112, 1.6f, k, kit[1] == k, 0);
+        else exibir(x + 41, y + 178, k, 0, 1.45f);       /* modelo 3D de corpo inteiro */
         rect(x, y + 188, 82, 36, TINTA);
         rect(x + 3, y + 192, 76, 28, kit[0] == k ? RGB(130, 20, 30) : RGB(28, 28, 52));
         escrito(nome[k], x + 41, y + 200, k == 5 ? 1.35f : 1.5f, branco);
@@ -246,7 +240,6 @@ static void menu_desenhar(void)
     if (tela == TELA_MENU) {
         titulo(0, 35, 10, RGB(40, 15, 35));
         titulo(0, 31, 10, ouro);
-        escrito("FIGHT", 320, 86, 4, branco);
         for (i = 0; i < 5; i++) {
             float y = 136 + i * 46;
             caixa(200, y, 240, 34);
@@ -266,7 +259,7 @@ static void menu_desenhar(void)
     } else if (tela == TELA_CREDITOS) {
         cabecalho("CREDITOS", "O VOLTAR");
         caixa(120, 130, 400, 200);
-        escrito("CHAPOLIN FIGHT", 320, 160, 3, ouro);
+        escrito("COMBATE ARENA", 320, 160, 3, ouro);
         escrito("DESENVOLVIMENTO INDEPENDENTE", 320, 208, 2, branco);
         escrito("JOGO FEITO PARA PLAYSTATION 2", 320, 236, 2, branco);
         escrito("OBRIGADO POR JOGAR", 320, 286, 2, ouro);

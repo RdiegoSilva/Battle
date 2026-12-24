@@ -136,7 +136,7 @@ static void titulo(float x0, float y0, float t, u64 c)
 {
     (void)x0;
     /* Logotipo tipografico suave, centralizado; sem letras quadradas 3x5. */
-    texto("CHAPOLIN", 320.0f - (8 * 6.0f * (t * 0.66f)) * 0.5f,
+    texto("COMBATE ARENA", 320.0f - (13 * 6.0f * (t * 0.66f)) * 0.5f,
           y0, t * 0.66f, c);
 }
 

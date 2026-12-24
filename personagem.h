@@ -983,6 +983,7 @@ static void boneco(const Fighter *p, int i, float x, float pe, float escala)
 /* rosto para os quadrados de selecao e para o painel */
 static void retrato(float x, float y, float s, int tipo, int i, int ev)
 {
+    if (tipo != HEROI) { retrato3d(x, y + 2, s, tipo, i); return; }
     Roupa o = roupa(tipo, i, ev);
     px0 = x; py0 = y; ps = s; pd = i ? -1 : 1;
     for (contorno = 1; contorno >= 0; contorno--) {
