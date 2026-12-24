@@ -150,6 +150,42 @@ static void morrendo(Fighter *p, int i, float x, float pe)
                  3 + impacto * 0.2f, RGBA(190, 165, 140, (int)(90 - impacto * 3.5f)));
         }
 }
+/* aura da forma 3: atras (frente = 0) e na frente do lutador (frente = 1) */
+static void aura3(int i, float x, float pe, int frente)
+{
+    int r, g, b, k;
+    float t = quadro, pulso = sinf(t * 0.15f), cy = pe - 30;
+    tema(kit[i], 2, &r, &g, &b);
+    if (!frente) {
+        circ(x, cy, 46 + pulso * 4, RGBA(r, g, b, 22));                  /* halo */
+        circ(x, cy, 32 + pulso * 3, RGBA(r, g, b, 34));
+        tri(x - 26, pe, x + 26, pe, x, pe - 130 - pulso * 10, RGBA(r, g, b, 30));  /* pilar */
+        for (k = 0; k < 7; k++) {                                        /* labaredas */
+            float fx = x - 27 + k * 9, h = 34 + sinf(t * 0.3f + k * 1.9f) * 16;
+            tri(fx - 7, pe, fx + 7, pe, fx + sinf(t * 0.2f + k) * 6, pe - h, RGBA(r, g, b, 75));
+        }
+    }
+    for (k = 0; k < 4; k++) {                                            /* esferas em orbita */
+        float a = t * 0.09f + k * 1.5708f, s = sinf(a);
+        if ((s > 0) != frente) continue;
+        float ox_ = x + cosf(a) * 34, oy2 = cy + s * 11;
+        circ(ox_ - cosf(a - 1.2f) * 5, oy2, 3, RGBA(r, g, b, 60));
+        circ(ox_, oy2, 6, RGBA(r, g, b, 70));
+        circ(ox_, oy2, 2.5f, RGB(255, 255, 255));
+    }
+    if (!frente) return;
+    for (k = 0; k < 8; k++) {                                            /* fagulhas subindo */
+        float sobe = fmodf(t * 1.8f + k * 13, 90), fx = x + sinf(k * 2.4f + t * 0.05f) * 26;
+        rect(fx, pe - sobe, 2.5f, 5, RGBA(r, g, b, (int)(128 - sobe)));
+    }
+    if ((quadro / 5) % 3 == 0)                                           /* raios */
+        for (k = -1; k <= 1; k += 2) {
+            float ax = x + k * 18, ay = cy - 25 + (quadro % 17);
+            linha(ax, ay, ax + k * 14, ay + 12, 2.5f, RGB(255, 255, 255));
+            linha(ax + k * 14, ay + 12, ax + k * 5, ay + 26, 2, RGB(r, g, b));
+        }
+    circ(x, pe, 4 + fmodf(t, 24), RGBA(r, g, b, 26 - (int)fmodf(t, 24)));  /* onda no chao */
+}
 static void lutador(Fighter *p, int i)
 {
     float x = p->x + W / 2, pe = p->y + H;
@@ -164,7 +200,19 @@ static void lutador(Fighter *p, int i)
         boneco(p, i, x - p->face * 34, pe, 1.0f);
         sombra = 0;
     }
+    if (p->evo == 2) aura3(i, x, pe, 0);
     boneco(p, i, x, pe, 1.0f);
+    if (p->evo == 2) aura3(i, x, pe, 1);
+    if (p->trans && p->trans <= TRANS / 2 && p->evo == 2) {     /* explosao ao virar forma 3 */
+        int t = TRANS / 2 - p->trans, r, gg, b, k;
+        tema(kit[i], 2, &r, &gg, &b);
+        if (t < 8) circ(x, pe - 30, 20 + t * 14, RGBA(255, 255, 255, 100 - t * 12));
+        for (k = 0; k < 16; k++) {
+            float a = k * 0.3927f, d = 20 + t * 7;
+            linha(x + cosf(a) * d, pe - 30 + sinf(a) * d, x + cosf(a) * (d + 30),
+                  pe - 30 + sinf(a) * (d + 30), 4, RGBA(r, gg, b, 120 - t * 4));
+        }
+    }
 }
 #define TINTA_HUD RGB(22, 14, 30)
 /* icones do HUD, centrados em (x,y) */

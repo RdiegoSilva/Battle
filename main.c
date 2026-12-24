@@ -519,7 +519,7 @@ static int contar_vblank(int causa)
 
 int main(void)
 {
-    int i, passo, passos, antes_vb = 0, quadros_fps = 0, inicio_fps = 0, fps = 60;
+    int i, anda, acum = 0, velocidade = 70, quadros_fps = 0, inicio_fps = 0, fps = 60;
     int mostrar_fps = 0, l2_ant = 0, pausa_ant = 0;
     SifInitRpc(0);
     SifLoadModule("rom0:SIO2MAN", 0, NULL);
@@ -547,12 +547,7 @@ int main(void)
     gsKit_add_vsync_handler(contar_vblank);
 
     while (1) {
-        /* a logica anda 1 vez por vblank: se o desenho atrasar, a velocidade nao cai */
-        passos = vblanks - antes_vb;
-        antes_vb += passos;
-        if (passos < 1) passos = 1;
-        if (passos > 3) passos = 3;
-        for (passo = 0; passo < passos; passo++) {
+        {
             int b[2];
             b[0] = ler_pad(0);
             b[1] = ler_pad(1);
@@ -568,6 +563,9 @@ int main(void)
                 start_ant = (b[0] & PAD_START) != 0;
                 if (start_novo) pausado = !pausado;
                 if (pausado) {
+                    /* esquerda/direita na pausa: velocidade da luta */
+                    if (b[0] & ~pausa_ant & PAD_LEFT && velocidade > 50) velocidade -= 10;
+                    if (b[0] & ~pausa_ant & PAD_RIGHT && velocidade < 100) velocidade += 10;
                     if (b[0] & ~pausa_ant & PAD_UP) pausa_item = (pausa_item + 2) % 3;
                     if (b[0] & ~pausa_ant & PAD_DOWN) pausa_item = (pausa_item + 1) % 3;
                     if (b[0] & PAD_CROSS) {
@@ -576,13 +574,16 @@ int main(void)
                         else { pausado = 0; tela = TELA_MENU; menu_soltar(); }
                     }
                 } else if (!start_novo) {
-                    if (jogadores == 1) b[1] = cpu(1);
+                    acum += velocidade;             /* a luta anda em % dos quadros */
+                    anda = acum >= 100;
+                    if (anda) acum -= 100;
+                    if (jogadores == 1) b[1] = anda ? cpu(1) : 0;
                     else if (b[1] < 0) b[1] = 0;
                     if ((b[0] | b[1]) & PAD_SELECT) {
                         tela = TELA_MENU; menu_soltar();
                     } else if (vencedor >= 0) {
                         if ((b[0] | b[1]) & PAD_START) reiniciar();
-                    } else {
+                    } else if (anda) {
                         /* Atualiza os dois lutadores em todos os frames; evita movimento em meia velocidade. */
                         for (i = 0; i < 2; i++)
                             if (vencedor < 0) atualizar(i, b[i]);
@@ -591,7 +592,15 @@ int main(void)
             }
             pausa_ant = b[0];
         }
-        if (tela == TELA_LUTA) { desenhar(); if (pausado) pausa_desenhar(); }
+        if (tela == TELA_LUTA) { desenhar(); if (pausado) {
+            char v[] = "< VELOCIDADE 000 >";
+            v[13] = velocidade >= 100 ? '1' : ' '; v[14] = '0' + velocidade / 10 % 10;
+            pausa_desenhar();
+            float sx = camx, sy = camy, sz = cz;
+            camera_tela(); ox = oy = 0;
+            escrito(v, 320, 350, 2, RGB(255, 255, 255));
+            camx = sx; camy = sy; cz = sz;
+        } }
         else menu_desenhar();
         quadros_fps++;
         if (vblanks - inicio_fps >= 60) {
