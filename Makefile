@@ -11,7 +11,7 @@ all: $(EE_BIN)
 clean:
 	rm -f $(EE_OBJS) $(EE_BIN)
 
-main.o: gfx.h menu.h fundo.h cenario.h personagem.h ia.h
+main.o: retratos.h gfx.h menu.h fundo.h cenario.h personagem.h modelo3d.h ia.h
 
 include $(PS2SDK)/samples/Makefile.pref
 include $(PS2SDK)/samples/Makefile.eeglobal

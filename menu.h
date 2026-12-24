@@ -43,7 +43,7 @@ static void menu_atualizar(int b1, int b2)
         }
         return;
     }
-    if (novo & PAD_CIRCLE) { tela = (tela == TELA_FASE) ? TELA_PREPARAR : TELA_MENU; return; }
+    if (novo & (PAD_CIRCLE | PAD_TRIANGLE)) { tela = (tela == TELA_FASE) ? TELA_PREPARAR : TELA_MENU; return; }
     if (tela == TELA_CONTROLES || tela == TELA_CREDITOS) return;
     if (tela == TELA_PREPARAR) {
         if (novo & (PAD_UP | PAD_DOWN)) linha_sel = 1 - linha_sel;
@@ -115,45 +115,82 @@ static void cabecalho(const char *t, const char *rodape)
     rect(0, 402, 640, 30, RGBA(10, 5, 25, 100));
     escrito(rodape, 320, 410, 2, RGB(245, 245, 255));
 }
-/* quatro cartoes em cima, os dois escolhidos embaixo */
+/* botao do rodape: 0 direcional, 1 X, 2 triangulo */
+static void icone(float x, float y, int q)
+{
+    u64 borda = RGB(170, 175, 200);
+    if (!q) { rect(x - 4, y - 11, 8, 22, borda); rect(x - 11, y - 4, 22, 8, borda); return; }
+    circ(x, y, 12, borda); circ(x, y, 10, RGB(20, 20, 40));
+    if (q == 1) {
+        linha(x - 5, y - 5, x + 5, y + 5, 3, RGB(130, 160, 255));
+        linha(x + 5, y - 5, x - 5, y + 5, 3, RGB(130, 160, 255));
+    } else {
+        u64 v = RGB(70, 220, 160);
+        linha(x, y - 7, x + 6, y + 4, 2, v); linha(x + 6, y + 4, x - 6, y + 4, 2, v);
+        linha(x - 6, y + 4, x, y - 7, 2, v);
+    }
+}
+/* aba inclinada do topo */
+static void aba(float x, float y, float w, float h, u64 c)
+{
+    rect(x + 10, y, w - 20, h, c);
+    tri(x, y, x + 10, y, x + 10, y + h, c);
+    tri(x + w - 10, y, x + w, y + h, x + w - 10, y + h, c);
+}
+/* tela de escolha: sete cartoes altos em fundo azul metalico */
 static void seletor(void)
 {
     static const char *nome[NKIT] = { "BRUCE", "COWBOY", "VAMPIRO", "CHAPOLIN", "NINJA", "LOBISOMEM", "BRUXA" };
-    static const char *classe[NKIT] = { "ENERGIA", "PISTOLEIRO", "CHUVA DE MORCEGOS", "MARRETA BIONICA", "SHURIKEN", "BOTE SELVAGEM", "POCOES" };
-    u64 branco = RGB(255, 255, 255), ouro = RGB(255, 205, 50);
-    u64 cor[2] = { RGB(240, 75, 60), RGB(60, 140, 255) };
+    u64 branco = RGB(255, 255, 255), metal = RGB(105, 112, 150), fio = RGB(175, 180, 210);
+    u64 cor[2] = { RGB(215, 35, 45), RGB(45, 90, 215) };
+    u64 tc = GS_SETREG_RGBAQ(0x80, 0x80, 0x80, 0x80, 0);
     int i, k;
+    grad(0, 0, 640, 448, RGB(18, 18, 62), RGB(28, 30, 100));
+    for (i = 0; i < 448; i += 6) rect(0, i, 640, 1, RGBA(0, 0, 0, 30));
+
+    /* barra do topo e abas */
+    rect(0, 46, 640, 14, metal); rect(0, 46, 640, 2, fio);
+    aba(2, 30, 198, 36, metal);
+    aba(8, 33, 68, 30, cor[0]);   escrito("P1", 41, 40, 2.6f, branco);
+    aba(70, 33, 124, 30, TINTA);  escrito(nome[kit[0]], 132, 40, 2, branco);
+    aba(198, 30, 204, 36, metal);
+    aba(202, 33, 68, 30, cor[1]); escrito(jogadores == 1 ? "CPU" : "P2", 235, 40, 2.4f, branco);
+    aba(264, 33, 134, 30, TINTA); escrito(nome[kit[1]], 330, 40, 2, branco);
+
     for (k = 0; k < NKIT; k++) {
-        float x = 14 + k * 88, y = 86;
-        int dono = kit[0] == k ? 0 : kit[1] == k ? 1 : -1;
-        caixa(x, y, 82, 112);
-        retrato(x + 41, y + 54, 1.5f, k, dono < 0 ? 0 : dono, 0);
-        rect(x, y + 92, 82, 20, TINTA);
-        escrito(nome[k], x + 41, y + 96, 1.4f, dono >= 0 ? ouro : branco);
-        moldura(x, y, 82, 112, 2, RGB(160, 140, 190));
-    }
-    for (i = 0; i < 2; i++) {                    /* cursores e etiquetas */
-        float x = 14 + kit[i] * 88, d = i && kit[0] == kit[1] ? 7 : 4;
-        float tx = x + (i ? 60 : 22);
-        moldura(x - d, 86 - d, 82 + 2 * d, 112 + 2 * d, 3,
-                linha_sel == i && (quadro & 16) ? branco : cor[i]);
-        rect(tx - 22, 65, 44, 18, cor[i]);
-        escrito(!i ? "P1" : jogadores == 1 ? "CPU" : "P2", tx, 67, 2, branco);
-    }
-    for (i = 0; i < 2; i++) {                    /* paineis grandes */
-        float x = i ? 334 : 46;
-        caixa(x, 214, 260, 178);
-        moldura(x, 214, 260, 178, linha_sel == i ? 4 : 2, cor[i]);
-        escrito(!i ? "JOGADOR 1" : jogadores == 1 ? "CPU" : "JOGADOR 2", x + 130, 222, 2,
-                linha_sel == i ? ouro : branco);
-        exibir(x + 130, 366, kit[i], i, 1.6f);
-        escrito(classe[kit[i]], x + 130, 373, 2, ouro);
-        if (linha_sel == i || (i && jogadores == 2)) {
-            escrito("<", x + 30, 290, 4, ouro);
-            escrito(">", x + 230, 290, 4, ouro);
+        float x = 10 + k * 90, y = 84;
+        if (k == MECANICO) {
+            grad(x, y, 82, 188, RGB(40, 46, 100), RGB(22, 24, 62));
+            retrato(x + 41, y + 112, 1.6f, k, kit[1] == k, 0);
+        } else {
+            float u = (k < MECANICO ? k : k - 1) * 84;
+            gsKit_prim_sprite_texture(gs, &tretratos, x, y, u, 0,
+                                      x + 82, y + 188, u + 82, 188, 1, tc);
         }
+        rect(x, y + 188, 82, 36, TINTA);
+        rect(x + 3, y + 192, 76, 28, kit[0] == k ? RGB(130, 20, 30) : RGB(28, 28, 52));
+        escrito(nome[k], x + 41, y + 200, k == 5 ? 1.35f : 1.5f, branco);
+        moldura(x - 1, y - 1, 84, 226, 2, metal);
     }
-    escrito("VS", 320, 294, 2, ouro);
+    for (i = 1; i >= 0; i--) {                   /* brilho da escolha */
+        float x = 10 + kit[i] * 90, d = i && kit[0] == kit[1] ? 5 : 0;
+        u64 c = cor[i];
+        moldura(x - 7 - d, 77 - d, 96 + 2 * d, 238 + 2 * d, 3, i ? RGBA(45, 90, 215, 45) : RGBA(255, 40, 60, 45));
+        moldura(x - 4 - d, 80 - d, 90 + 2 * d, 232 + 2 * d, 3, c);
+        if (linha_sel == i && (quadro & 16))
+            moldura(x - 2 - d, 82 - d, 86 + 2 * d, 228 + 2 * d, 2, branco);
+    }
+
+    /* paineis de baixo */
+    aba(0, 320, 220, 14, metal);
+    aba(30, 336, 580, 48, RGBA(8, 8, 35, 80));
+    escrito(linha_sel ? (jogadores == 1 ? "ESCOLHENDO A CPU" : "ESCOLHENDO P2") : "ESCOLHENDO P1",
+            320, 352, 2, fio);
+    rect(0, 402, 640, 46, metal); rect(0, 402, 640, 2, fio);
+    rect(0, 408, 640, 34, RGB(30, 32, 60));
+    icone(54, 425, 0);  texto("SELECIONAR", 80, 418, 2, branco);
+    icone(272, 425, 1); texto("CONFIRMAR", 298, 418, 2, branco);
+    icone(486, 425, 2); texto("VOLTAR", 512, 418, 2, branco);
 }
 /* miniaturas das fases */
 static void seletor_fase(void)
@@ -222,7 +259,6 @@ static void menu_desenhar(void)
         exibir(100, 364, MECANICO, 0, 2.0f); exibir(540, 364, COWBOY, 1, 2.0f);
         escrito("CIMA/BAIXO ESCOLHER    X CONFIRMAR", 320, 410, 2, branco);
     } else if (tela == TELA_PREPARAR) {
-        cabecalho("ESCOLHA O LUTADOR", "CIMA/BAIXO LADO   X AVANCAR   O VOLTAR");
         seletor();
     } else if (tela == TELA_FASE) {
         cabecalho("ESCOLHA A FASE", "ESQ/DIR FASE   X LUTAR   O VOLTAR");

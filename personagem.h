@@ -522,8 +522,11 @@ static void braco(const Roupa *o, int tipo, float ox_, float oy_, float cx, floa
 }
 
 /* desenha o boneco de p com os pes em (x,pe); i = lado (0 vermelho, 1 azul) */
+#include "modelo3d.h"
 static void boneco(const Fighter *p, int i, float x, float pe, float escala)
 {
+    /* 3D poligonal; o 4o lutador e o lobo transformado seguem no desenho anterior */
+    if (kit[i] != HEROI && !(kit[i] == LOBO && p->evo)) { boneco3d(p, i, x, pe, escala); return; }
     int ev = p->evo, tipo = kit[i], k;
     float s = ev == 2 ? (tipo == LOBO ? 1.45f : 1.3f) : ev ? 1.2f : 1.0f;
     Roupa o = roupa(tipo, i, ev);

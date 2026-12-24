@@ -1,8 +1,9 @@
 #include "fundo.h"
 #include "font_atlas.h"
+#include "retratos.h"
 #define RGBA(r,g,b,a) GS_SETREG_RGBAQ(r,g,b,a,0x00)
 
-static GSTEXTURE tfundo, tfaroeste, tnuvem, tfonte;
+static GSTEXTURE tfundo, tfaroeste, tnuvem, tfonte, tretratos;
 static int quadro = 0, tremor = 0;
 static float ox = 0, oy = 0;            /* tremor da tela */
 static float camx = 320, camy = 240, cz = 1;   /* camera; (320,240,1) = tela */
@@ -29,6 +30,12 @@ static void gfx_init(void)
     tex_init(&tnuvem, 256, 64, nuvem_pix);
     tex_init(&tfonte, 128, 128, font_pix);
     tfonte.Filter = GS_FILTER_LINEAR;
+    /* retratos em 16 bits para caber na VRAM */
+    tretratos.Width = 512; tretratos.Height = 256; tretratos.PSM = GS_PSM_CT16;
+    tretratos.Mem = (void *)retratos_pix; tretratos.Filter = GS_FILTER_LINEAR;
+    gsKit_setup_tbw(&tretratos);
+    tretratos.Vram = gsKit_vram_alloc(gs, gsKit_texture_size(512, 256, GS_PSM_CT16), GSKIT_ALLOC_USERBUFFER);
+    gsKit_texture_upload(gs, &tretratos);
 }
 static void faiscas(float x, float y)
 {
@@ -754,7 +761,7 @@ static void desenhar(void)
         if (vencedor >= 0) {
             rect(0, 0, 640, 448, RGBA(0, 0, 0, 70));
             {   /* mostra o nome de quem venceu, sobre uma faixa da cor do time */
-                static const char *vence[NKIT] = { "BRUCE VENCEU", "COWBOY VENCEU",
+                static const char *vence[NKIT] = { "LUTADOR VENCEU", "COWBOY VENCEU",
                                                    "VAMPIRO VENCEU", "CHAPOLIN VENCEU",
                                                    "NINJA VENCEU",
                                                    "LOBISOMEM VENCEU", "BRUXA VENCEU" };
