@@ -1,4 +1,6 @@
 EE_BIN = battle.elf
+# otimizacao; literais sem "f" viram float (double e emulado por software no PS2)
+EE_CFLAGS += -O3 -ffast-math -fsingle-precision-constant
 EE_OBJS = main.o
 EE_INCS += -I$(GSKIT)/include
 EE_LDFLAGS += -L$(GSKIT)/lib

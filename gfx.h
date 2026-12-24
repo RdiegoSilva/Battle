@@ -74,7 +74,7 @@ static void circ(float x, float y, float r, u64 c)
     /* Vertices unitarios precalculados: evita dezenas de sinf/cosf por circulo. */
     static const float ux[24] = {1,.966f,.866f,.707f,.5f,.259f,0,-.259f,-.5f,-.707f,-.866f,-.966f,-1,-.966f,-.866f,-.707f,-.5f,-.259f,0,.259f,.5f,.707f,.866f,.966f};
     static const float uy[24] = {0,.259f,.5f,.707f,.866f,.966f,1,.966f,.866f,.707f,.5f,.259f,0,-.259f,-.5f,-.707f,-.866f,-.966f,-1,-.966f,-.866f,-.707f,-.5f,-.259f};
-    int i, step = r * cz > 14 ? 1 : r * cz > 3 ? 2 : 4;
+    int i, step = r * cz > 40 ? 1 : r * cz > 12 ? 2 : r * cz > 4 ? 3 : 4;
     float px = r, py = 0;
     if (girando) girar(&x, &y);
     for (i = step; i <= 24; i += step) {

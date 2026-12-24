@@ -210,8 +210,8 @@ static void arvore(float x, float y)
 static void nevoa(float y, float vel, int alfa)
 {
     int i;
-    for (i = 0; i < 11; i++) {
-        float x = fmodf(i * 140 + quadro * vel, 1540) - 130;
+    for (i = 0; i < 7; i++) {
+        float x = fmodf(i * 220 + quadro * vel, 1540) - 130;
         circ(x, y + sinf(quadro * 0.02f + i) * 5, 34 + i % 3 * 10, RGBA(150, 170, 200, alfa));
     }
 }

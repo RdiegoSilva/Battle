@@ -508,9 +508,19 @@ static void atualizar(int i, int btn)
     }
 }
 
+static volatile int vblanks = 0;
+static int contar_vblank(int causa)
+{
+    (void)causa;
+    vblanks++;
+    ExitHandler();
+    return 0;
+}
+
 int main(void)
 {
-    int i;
+    int i, passo, passos, antes_vb = 0, quadros_fps = 0, inicio_fps = 0, fps = 60;
+    int mostrar_fps = 0, l2_ant = 0, pausa_ant = 0;
     SifInitRpc(0);
     SifLoadModule("rom0:SIO2MAN", 0, NULL);
     SifLoadModule("rom0:PADMAN", 0, NULL);
@@ -525,48 +535,76 @@ int main(void)
     dmaKit_init(D_CTRL_RELE_OFF, D_CTRL_MFD_OFF, D_CTRL_STS_UNSPEC,
                 D_CTRL_STD_OFF, D_CTRL_RCYC_8, 1 << DMA_CHANNEL_GIF);
     dmaKit_chan_init(DMA_CHANNEL_GIF);
+    gs->Mode = GS_MODE_NTSC;            /* 60 Hz, mesmo em console PAL */
+    gs->Interlace = GS_INTERLACED;
+    gs->Field = GS_FIELD;
+    gs->Width = 640;
+    gs->Height = 448;
     gsKit_init_screen(gs);
     gfx_init();
     gsKit_mode_switch(gs, GS_ONESHOT);
     reiniciar();
+    gsKit_add_vsync_handler(contar_vblank);
 
     while (1) {
-        int b[2];
-        b[0] = ler_pad(0);
-        b[1] = ler_pad(1);
-        if (b[0] < 0) b[0] = 0;
+        /* a logica anda 1 vez por vblank: se o desenho atrasar, a velocidade nao cai */
+        passos = vblanks - antes_vb;
+        antes_vb += passos;
+        if (passos < 1) passos = 1;
+        if (passos > 3) passos = 3;
+        for (passo = 0; passo < passos; passo++) {
+            int b[2];
+            b[0] = ler_pad(0);
+            b[1] = ler_pad(1);
+            if (b[0] < 0) b[0] = 0;
+            if (b[0] & ~l2_ant & PAD_L2) mostrar_fps = !mostrar_fps;
+            l2_ant = b[0];
 
-        if (tela != TELA_LUTA) {
-            start_ant = (b[0] & PAD_START) != 0;
-            menu_atualizar(b[0], b[1] < 0 ? 0 : b[1]);
-        } else {
-            int start_novo = (b[0] & PAD_START) && !start_ant;
-            start_ant = (b[0] & PAD_START) != 0;
-            if (start_novo) pausado = !pausado;
-            if (pausado) {
-                if (b[0] & PAD_UP) pausa_item = (pausa_item + 2) % 3;
-                if (b[0] & PAD_DOWN) pausa_item = (pausa_item + 1) % 3;
-                if (b[0] & PAD_CROSS) {
-                    if (pausa_item == 0) pausado = 0;
-                    else if (pausa_item == 1) reiniciar();
-                    else { pausado = 0; tela = TELA_MENU; menu_soltar(); }
-                }
-            } else if (!start_novo) {
-                if (jogadores == 1) b[1] = cpu(1);
-                else if (b[1] < 0) b[1] = 0;
-                if ((b[0] | b[1]) & PAD_SELECT) {
-                    tela = TELA_MENU; menu_soltar();
-                } else if (vencedor >= 0) {
-                    if ((b[0] | b[1]) & PAD_START) reiniciar();
-                } else {
-                    /* Atualiza os dois lutadores em todos os frames; evita movimento em meia velocidade. */
-                    for (i = 0; i < 2; i++)
-                        if (vencedor < 0) atualizar(i, b[i]);
+            if (tela != TELA_LUTA) {
+                start_ant = (b[0] & PAD_START) != 0;
+                menu_atualizar(b[0], b[1] < 0 ? 0 : b[1]);
+            } else {
+                int start_novo = (b[0] & PAD_START) && !start_ant;
+                start_ant = (b[0] & PAD_START) != 0;
+                if (start_novo) pausado = !pausado;
+                if (pausado) {
+                    if (b[0] & ~pausa_ant & PAD_UP) pausa_item = (pausa_item + 2) % 3;
+                    if (b[0] & ~pausa_ant & PAD_DOWN) pausa_item = (pausa_item + 1) % 3;
+                    if (b[0] & PAD_CROSS) {
+                        if (pausa_item == 0) pausado = 0;
+                        else if (pausa_item == 1) reiniciar();
+                        else { pausado = 0; tela = TELA_MENU; menu_soltar(); }
+                    }
+                } else if (!start_novo) {
+                    if (jogadores == 1) b[1] = cpu(1);
+                    else if (b[1] < 0) b[1] = 0;
+                    if ((b[0] | b[1]) & PAD_SELECT) {
+                        tela = TELA_MENU; menu_soltar();
+                    } else if (vencedor >= 0) {
+                        if ((b[0] | b[1]) & PAD_START) reiniciar();
+                    } else {
+                        /* Atualiza os dois lutadores em todos os frames; evita movimento em meia velocidade. */
+                        for (i = 0; i < 2; i++)
+                            if (vencedor < 0) atualizar(i, b[i]);
+                    }
                 }
             }
+            pausa_ant = b[0];
         }
         if (tela == TELA_LUTA) { desenhar(); if (pausado) pausa_desenhar(); }
         else menu_desenhar();
+        quadros_fps++;
+        if (vblanks - inicio_fps >= 60) {
+            fps = quadros_fps * 60 / (vblanks - inicio_fps);
+            quadros_fps = 0; inicio_fps = vblanks;
+        }
+        if (mostrar_fps) {                              /* L2 liga/desliga */
+            char t[7] = { 'F', 'P', 'S', ' ', '0' + fps / 10 % 10, '0' + fps % 10, 0 };
+            float sx = camx, sy = camy, sz = cz;        /* nao mexe na camera da luta */
+            camera_tela(); ox = oy = 0;
+            texto(t, 280, 62, 2, RGB(255, 255, 255));
+            camx = sx; camy = sy; cz = sz;
+        }
         gsKit_queue_exec(gs);
         gsKit_sync_flip(gs);
     }
