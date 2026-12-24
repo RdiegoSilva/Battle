@@ -186,12 +186,77 @@ static void aura3(int i, float x, float pe, int frente)
         }
     circ(x, pe, 4 + fmodf(t, 24), RGBA(r, g, b, 26 - (int)fmodf(t, 24)));  /* onda no chao */
 }
+/* impactos e poeira: so visual, detectados pela mudanca de vida e de chao */
+static struct { float x, y; int t, tipo; } fx[16];
+static int hp_ant[2] = { 100, 100 }, chao_ant[2] = { 1, 1 };
+static void novo_fx(float x, float y, int tipo)
+{
+    int k;
+    for (k = 0; k < 16; k++)
+        if (!fx[k].t) { fx[k].x = x; fx[k].y = y; fx[k].tipo = tipo; fx[k].t = 1; return; }
+}
+static void detectar_fx(void)
+{
+    int i;
+    for (i = 0; i < 2; i++) {
+        float x = f[i].x + W / 2;
+        if (hp_ant[i] - f[i].hp >= 3) novo_fx(x, f[i].y + H / 2 - 6, 1);
+        if (f[i].ground && !chao_ant[i]) novo_fx(x, f[i].y + H, 0);
+        if (f[i].ground && fabsf(f[i].vx) > 2 && !(quadro % 9)) novo_fx(x - f[i].face * 10, f[i].y + H, 0);
+        hp_ant[i] = f[i].hp; chao_ant[i] = f[i].ground;
+    }
+}
+static void desenhar_fx(void)
+{
+    int k, j;
+    for (k = 0; k < 16; k++) {
+        int t = fx[k].t;
+        float x = fx[k].x, y = fx[k].y;
+        if (!t) continue;
+        if (!fx[k].tipo) {                              /* poeira */
+            for (j = -1; j <= 1; j += 2)
+                circ(x + j * (6 + t * 1.4f), y - 3 - t * 0.3f, 3 + t * 0.35f, RGBA(215, 200, 175, 80 - t * 5));
+        } else {                                        /* impacto: clarao, anel e riscos */
+            if (t < 6) circ(x, y, 22 - t * 2, RGBA(255, 250, 220, 110 - t * 16));
+            for (j = 0; j < 8; j++) {
+                float a = j * 0.785f + 0.3f, r = 8 + t * 4, l = 22 - t;
+                linha(x + cosf(a) * r, y + sinf(a) * r, x + cosf(a) * (r + l), y + sinf(a) * (r + l),
+                      j & 1 ? 2 : 3.5f, RGBA(255, j & 1 ? 180 : 240, 90, 128 - t * 8));
+            }
+        }
+        if (!pausado && ++fx[k].t > 15) fx[k].t = 0;
+    }
+}
+static void atmosfera(void)                             /* particulas no ar e vinheta */
+{
+    int k;
+    u64 borda = RGBA(0, 0, 10, 85), nada = RGBA(0, 0, 10, 0);
+    for (k = 0; k < 18; k++) {
+        float x = fmodf(k * 131 + quadro * (fase == 1 ? 2.2f : 0.5f), 660) - 10;
+        float y = fmodf(k * 71 + (fase == 2 ? 0 : quadro * 0.4f), 430) + sinf(quadro * 0.03f + k) * 12;
+        if (fase == 0) rect(x, y, 4, 3, RGBA(255, 190, 210, 80));            /* petalas */
+        else if (fase == 1) rect(x, y, 7, 1.5f, RGBA(255, 215, 160, 60));    /* areia */
+        else circ(x, y, 2, RGBA(170, 255, 140, 40 + (int)(sinf(quadro * 0.1f + k) * 35)));
+    }
+    grad(0, 0, 640, 70, borda, nada);
+    grad(0, 378, 640, 70, nada, borda);
+    gsKit_prim_quad_gouraud(gs, 0, 0, 80, 0, 0, 448, 80, 448, 1, borda, nada, borda, nada);
+    gsKit_prim_quad_gouraud(gs, 560, 0, 640, 0, 560, 448, 640, 448, 1, nada, borda, nada, borda);
+}
 static void lutador(Fighter *p, int i)
 {
     float x = p->x + W / 2, pe = p->y + H;
-    if (p->ground) {                                    /* sombra */
-        circ(x - 6, pe, 6, RGBA(0, 0, 0, 30)); circ(x + 6, pe, 6, RGBA(0, 0, 0, 30));
-        rect(x - 13, pe - 2, 26, 4, RGBA(0, 0, 0, 55));
+    {                                                   /* sombra no piso abaixo, ate no ar */
+        float chao = 1000;
+        int k;
+        for (k = 0; k < NPLAT; k++)
+            if (x > plat[fase][k][0] && x < plat[fase][k][1] && plat[fase][k][2] >= pe - 2 &&
+                plat[fase][k][2] < chao) chao = plat[fase][k][2];
+        if (chao < 1000) {
+            float m = fmaxf(1.0f - (chao - pe) / 220.0f, 0.3f);
+            circ(x - 7 * m, chao, 6 * m, RGBA(0, 0, 0, 35)); circ(x + 7 * m, chao, 6 * m, RGBA(0, 0, 0, 35));
+            rect(x - 15 * m, chao - 2, 30 * m, 4, RGBA(0, 0, 0, 65));
+        }
     }
     if ((p->dodge & 4) && !p->trans) return;            /* pisca ao esquivar */
     if (p->morte) { morrendo(p, i, x, pe); return; }
@@ -279,6 +344,13 @@ static void painel(Fighter *p, int i)
 
     ic_vida(x + 73, 364);
     barra_hud(x + 86, 358, 98, 12, hp / 100.0f, hp > 30 ? RGB(80, 220, 90) : RGB(235, 60, 50));
+    {                                                   /* rastro do dano na barra */
+        static float atraso[2] = { 100, 100 };
+        if (atraso[i] < hp) atraso[i] = hp;
+        else if (atraso[i] > hp && !pausado) atraso[i] -= 0.6f;
+        if (atraso[i] > hp)
+            rect(x + 86 + 0.98f * hp, 358, 0.98f * (atraso[i] - hp), 12, RGB(255, 225, 150));
+    }
     if (hp >= 100) num[n++] = '1';
     if (hp >= 10) num[n++] = '0' + hp / 10 % 10;
     num[n++] = '0' + hp % 10;
@@ -409,6 +481,7 @@ static void desenhar(void)
         else if (fase == 2) { if (i) laje(pl[0], pl[1], pl[2]); }
         else ilha(pl[0], pl[1], pl[2], i ? 40 : 110);
     }
+    detectar_fx();
     for (i = 0; i < 2; i++) lutador(&f[i], i);
     for (i = 0; i < 2; i++) {                           /* marca de quem e quem */
         float x = f[i].x + W / 2, y = f[i].y - 30 - f[i].evo * 6;
@@ -502,11 +575,13 @@ static void desenhar(void)
                   RGB(255, 230, 120));
             fa[i].x += fa[i].vx; fa[i].y += fa[i].vy;
         }
+    desenhar_fx();
     for (i = 0; i < 2; i++) if (f[i].trans) evolucao(i);
     ox = oy = 0;
     {                                                   /* daqui em diante: tela fixa */
         float sx = camx, sy = camy, sz = cz;
         camera_tela();
+        atmosfera();
         for (i = 0; i < 2; i++) {                       /* seta para quem saiu da tela */
             float x = (f[i].x + W / 2 - sx) * sz + 320, y = (f[i].y + H / 2 - sy) * sz + 240;
             if (x < 0 || x > 640 || y < 0) {
