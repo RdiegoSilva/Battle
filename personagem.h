@@ -525,8 +525,11 @@ static void braco(const Roupa *o, int tipo, float ox_, float oy_, float cx, floa
 #include "modelo3d.h"
 static void boneco(const Fighter *p, int i, float x, float pe, float escala)
 {
-    /* 3D poligonal; o 4o lutador e o lobo transformado seguem no desenho anterior */
-    if (kit[i] != HEROI && !(kit[i] == LOBO && p->evo)) { boneco3d(p, i, x, pe, escala); return; }
+    /* Todos os sete personagens, inclusive Chapolin e as formas do lobisomem,
+       usam o mesmo renderer poligonal low-poly. */
+    boneco3d(p, i, x, pe, escala);
+    return;
+#if 0 /* Renderer 2D legado: mantido no arquivo, mas nao compilado nem usado. */
     int ev = p->evo, tipo = kit[i], k;
     float s = ev == 2 ? (tipo == LOBO ? 1.45f : 1.3f) : ev ? 1.2f : 1.0f;
     Roupa o = roupa(tipo, i, ev);
@@ -974,6 +977,7 @@ static void boneco(const Fighter *p, int i, float x, float pe, float escala)
             if (ev == 1 && p->atk <= 4 && p->atk > 1) clarao(mao[1][0] + ux * 20, mao[1][1] + uy * 20 - 2, 11);
         }
     }
+#endif
 }
 
 /* rosto para os quadrados de selecao e para o painel */
