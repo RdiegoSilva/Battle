@@ -95,31 +95,27 @@ static void pa(float x, float y, float ux, float uy, int ev)
 #undef PA_Y
 }
 
-/* marreta classica do Chapolin: cabo amarelo e cabeca vermelha canelada */
+/* marreta do Chapolin: cabo amarelo na mao, cabeca vermelha em cilindro */
 static void marreta(float x, float y, float ux, float uy, int ev)
 {
     float nx = -uy, ny = ux;
-    u64 cabo = ev == 2 ? RGB(150, 225, 245) : RGB(245, 190, 35);
-    u64 vermelho = ev == 2 ? RGB(130, 220, 245) : RGB(190, 35, 38);
-    u64 sombra = ev == 2 ? RGB(65, 125, 165) : RGB(105, 20, 28);
+    u64 cabo = ev == 2 ? RGB(150, 225, 245) : RGB(255, 205, 50);
+    u64 verm = ev == 2 ? RGB(100, 195, 235) : RGB(215, 40, 40);
+    u64 ponta = ev == 2 ? RGB(220, 250, 255) : RGB(255, 215, 60);
     int k;
 #define MX(d,l) (x + ux * (d) + nx * (l))
 #define MY(d,l) (y + uy * (d) + ny * (l))
-    /* cabo simples de madeira amarela */
-    M(MX(-8,0), MY(-8,0), MX(31,0), MY(31,0), 5.0f, sombra);
-    M(MX(-8,0), MY(-8,0), MX(31,0), MY(31,0), 3.3f, cabo);
-    if (!contorno) M(MX(-5,-1), MY(-5,-1), MX(25,-1), MY(25,-1), 1.0f, RGB(255,235,125));
-    /* cabeca curta, larga e vermelha, com ranhuras como o chipote chillon */
-    M(MX(35,-12), MY(35,-12), MX(35,12), MY(35,12), 22.0f, sombra);
-    M(MX(35,-9), MY(35,-9), MX(35,9), MY(35,9), 18.0f, vermelho);
+#define BL(d1,d2,l1,l2,c) Q(MX(d1,l1), MY(d1,l1), MX(d1,l2), MY(d1,l2), MX(d2,l2), MY(d2,l2), MX(d2,l1), MY(d2,l1), c)
+    M(MX(-7,0), MY(-7,0), MX(22,0), MY(22,0), 3.6f, cabo);
+    BL(20, 34, -10, 10, verm);
+    BL(21, 33, -13, -10, ponta);
+    BL(21, 33, 10, 13, ponta);
     if (!contorno) {
-        for (k=-2; k<=2; k++) {
-            float d = 35.0f + k * 6.0f;
-            M(MX(d,-8.5f), MY(d,-8.5f), MX(d,8.5f), MY(d,8.5f), 1.8f, RGB(235,85,75));
-        }
-        M(MX(35,-7), MY(35,-7), MX(35,7), MY(35,7), 1.2f, RGB(255,145,125));
-        B(MX(35,0), MY(35,0), 2.0f, RGB(125,18,25));
+        for (k = -1; k <= 1; k++)
+            M(MX(21,k * 5), MY(21,k * 5), MX(33,k * 5), MY(33,k * 5), 1.2f, RGB(120, 20, 30));
+        M(MX(31,-9), MY(31,-9), MX(31,9), MY(31,9), 1.4f, RGB(255, 150, 130));
     }
+#undef BL
 #undef MX
 #undef MY
 }
@@ -468,12 +464,12 @@ static void boneco(const Fighter *p, int i, float x, float pe, float escala)
     }
 
     if (mec) {                                            /* Chapolin: postura tranquila, marreta classica */
-        ux = -0.52f; uy = -0.85f;                         /* marreta apoiada ao lado do ombro */
+        ux = 0.38f; uy = -0.92f;                          /* marreta em pe, a frente do rosto */
         if (!p->atk && !p->defendendo && !agarrando && !poder && !dor) {
             cot[0][0] = -10; cot[0][1] = oy_ + 8;
             mao[0][0] = -5;  mao[0][1] = oy_ + 15;        /* mao esquerda na cintura */
             cot[1][0] = 10;  cot[1][1] = oy_ + 8;
-            mao[1][0] = 16;  mao[1][1] = oy_ + 10;        /* segura o cabo sem punhos erguidos */
+            mao[1][0] = 18;  mao[1][1] = oy_ + 9;        /* segura o cabo sem punhos erguidos */
         }
         if (golpe_chave) {
             if (ativo) { mao[1][0] = p->up ? 8 : 20; mao[1][1] = p->up ? oy_ - 14 : oy_ + 3;
@@ -549,16 +545,6 @@ static void boneco(const Fighter *p, int i, float x, float pe, float escala)
             else pistola(mao[0][0], mao[0][1], poder ? -0.5f : -0.8f, poder ? -0.86f : 0.6f);
         }
         perna(&o, tipo, -3, qy, j[0][0], j[0][1], fo[0][0], fo[0][1], 0);
-        if (tipo == HEROI) {                              /* short amarelo sobre a meia-calca vermelha */
-            u64 amarelo = ev == 2 ? RGB(120, 205, 235) : RGB(245, 190, 45);
-            Q(-10, qy - 1, 10, qy - 1, 11, -5, -9, -5, amarelo);
-            Q(-9, -5, 11, -5, 10, -1, -8, -1, RGB(205, 145, 32));
-            if (!contorno) {
-                M(-8, qy - 1, -7, -5, 1.4f, RGB(255, 225, 105));
-                M(8, qy - 1, 7, -5, 1.4f, RGB(255, 225, 105));
-                M(-1, qy, 0, -4, 1.0f, RGB(205, 145, 32));
-            }
-        }
         /* tronco */
         if (tipo == HEROI) {
             /* silhueta baixa e arredondada do uniforme classico, nao de fisiculturista */
@@ -615,13 +601,24 @@ static void boneco(const Fighter *p, int i, float x, float pe, float escala)
             }
         }
         perna(&o, tipo, 3, qy, j[1][0], j[1][1], fo[1][0], fo[1][1], 1);
+        if (tipo == HEROI) {                              /* saiote/short curto que acompanha as pernas */
+            u64 am = ev == 2 ? RGB(120, 205, 235) : RGB(255, 200, 45);
+            u64 am2 = ev == 2 ? RGB(70, 150, 200) : RGB(205, 140, 30);
+            for (k = 0; k < 2; k++) {
+                float q = k ? 3 : -3;
+                float ex = q + (j[k][0] - q) * .55f, ey = qy + (j[k][1] - qy) * .55f;
+                Q(q - 5.5f, qy, q + 5.5f, qy, ex + 6, ey, ex - 6, ey, am);
+                if (!contorno) M(ex - 5, ey - 1, ex + 5, ey - 1, 1.6f, am2);
+            }
+            Q(-8.5f, qy - 2, 8.5f, qy - 2, 8.5f, qy + 3, -8.5f, qy + 3, am);
+        }
         if (tipo == COVEIRO) {                            /* abas compridas do casaco */
             float v = sinf(quadro * 0.15f) * 2 + (andando || avanco ? 6 : 0);
             Q(-7, qy, -1, qy, -6 - v * .5f, -5, -14 - v, -6, o.cor);
             Q(3, qy, 8, qy, 10, -7, 5, -7, o.esc);
         }
         /* cinto */
-        M(-6, qy, 6, qy, 4.5f, tipo == COWBOY ? RGB(70, 42, 26) : RGB(35, 30, 45));
+        M(-6, qy, 6, qy, 4.5f, tipo == COWBOY ? RGB(70, 42, 26) : mec ? RGB(150, 25, 30) : RGB(35, 30, 45));
         if (tipo == COWBOY) {
             if (!contorno) B(2, qy, 2.4f, RGB(255, 215, 90));   /* fivela */
             {                                                   /* coldre */
@@ -657,8 +654,11 @@ static void boneco(const Fighter *p, int i, float x, float pe, float escala)
         if (armado && ev < 2 && !ativo && !agarrando) pistola(mao[1][0], mao[1][1], ux, uy);
         if (cova && !agarrando)
             pa(mao[1][0], mao[1][1], ux, uy, ev);
-        if (mec && !agarrando && (golpe_chave || (!p->atk && !p->soando)))
+        if (mec && !agarrando && (golpe_chave || (!p->atk && !p->soando))) {
             marreta(mao[1][0], mao[1][1], ux, uy, ev);
+            B(mao[1][0], mao[1][1], 3.8f, o.pele);
+            if (!contorno) M(mao[1][0] - 2, mao[1][1] + 1, mao[1][0] + 2, mao[1][1] + 1, .9f, o.pele2);
+        }
         if (mec && p->soando) {                           /* megafone */
             T(mao[1][0], mao[1][1], mao[1][0] + 16, mao[1][1] - 10,
               mao[1][0] + 16, mao[1][1] + 10, RGB(230, 235, 235));

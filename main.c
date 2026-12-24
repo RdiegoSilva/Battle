@@ -451,7 +451,7 @@ static void atualizar(int i, int btn)
 
 int main(void)
 {
-    int i, vez = 0;
+    int i;
     SifInitRpc(0);
     SifLoadModule("rom0:SIO2MAN", 0, NULL);
     SifLoadModule("rom0:PADMAN", 0, NULL);
@@ -500,9 +500,9 @@ int main(void)
                 } else if (vencedor >= 0) {
                     if ((b[0] | b[1]) & PAD_START) reiniciar();
                 } else {
-                    vez ^= 1;
+                    /* Atualiza os dois lutadores em todos os frames; evita movimento em meia velocidade. */
                     for (i = 0; i < 2; i++)
-                        if (vencedor < 0) atualizar(i ^ vez, b[i ^ vez]);
+                        if (vencedor < 0) atualizar(i, b[i]);
                 }
             }
         }

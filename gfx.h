@@ -1,7 +1,8 @@
 #include "fundo.h"
+#include "font_atlas.h"
 #define RGBA(r,g,b,a) GS_SETREG_RGBAQ(r,g,b,a,0x00)
 
-static GSTEXTURE tfundo, tfaroeste, tnuvem;
+static GSTEXTURE tfundo, tfaroeste, tnuvem, tfonte;
 static int quadro = 0, tremor = 0;
 static float ox = 0, oy = 0;            /* tremor da tela */
 static float camx = 320, camy = 240, cz = 1;   /* camera; (320,240,1) = tela */
@@ -25,6 +26,8 @@ static void gfx_init(void)
     tex_init(&tfundo, 512, 256, fundo_pix);
     tex_init(&tfaroeste, 512, 256, faroeste_pix);
     tex_init(&tnuvem, 256, 64, nuvem_pix);
+    tex_init(&tfonte, 128, 128, font_pix);
+    tfonte.Filter = GS_FILTER_LINEAR;
 }
 static void faiscas(float x, float y)
 {
@@ -53,17 +56,24 @@ static void tri(float ax, float ay, float bx, float by, float cx, float cy, u64 
 }
 static void circ(float x, float y, float r, u64 c)
 {
-    int i, n = r * cz > 14 ? 24 : r * cz > 3 ? 12 : 6;
+    /* Vertices unitarios precalculados: evita dezenas de sinf/cosf por circulo. */
+    static const float ux[24] = {1,.966f,.866f,.707f,.5f,.259f,0,-.259f,-.5f,-.707f,-.866f,-.966f,-1,-.966f,-.866f,-.707f,-.5f,-.259f,0,.259f,.5f,.707f,.866f,.966f};
+    static const float uy[24] = {0,.259f,.5f,.707f,.866f,.966f,1,.966f,.866f,.707f,.5f,.259f,0,-.259f,-.5f,-.707f,-.866f,-.966f,-1,-.966f,-.866f,-.707f,-.5f,-.259f};
+    int i, step = r * cz > 14 ? 1 : r * cz > 3 ? 2 : 4;
     float px = r, py = 0;
-    for (i = 1; i <= n; i++) {
-        float nx = cosf(i * 6.2832f / n) * r, ny = sinf(i * 6.2832f / n) * r;
+    for (i = step; i <= 24; i += step) {
+        int q = i & 23;
+        float nx = ux[q] * r, ny = uy[q] * r;
         tri(x, y, x + px, y + py, x + nx, y + ny, c);
         px = nx; py = ny;
     }
 }
 static void linha(float ax, float ay, float bx, float by, float e, u64 c)
 {
-    float dx = bx - ax, dy = by - ay, l = sqrtf(dx * dx + dy * dy) + 0.01f;
+    float dx = bx - ax, dy = by - ay;
+    float adx = fabsf(dx), ady = fabsf(dy);
+    /* aproximacao barata de comprimento, suficiente para a espessura visual */
+    float l = (adx > ady ? adx + ady * 0.375f : ady + adx * 0.375f) + 0.01f;
     float nx = -dy / l * e / 2, ny = dx / l * e / 2;
     tri(ax + nx, ay + ny, ax - nx, ay - ny, bx + nx, by + ny, c);
     tri(ax - nx, ay - ny, bx + nx, by + ny, bx - nx, by - ny, c);
@@ -90,16 +100,14 @@ static void numero(int n, float x, float y, u64 c)
         if (s & 64) rect(x, y + 12, 15, 4, c);
     }
 }
+static void texto(const char *s, float x, float y, float t, u64 c);
 static void titulo(float x0, float y0, float t, u64 c)
 {
-    static const u16 letra[6] = {0x6BAE, 0x2BED, 0x7492, 0x7492, 0x4927, 0x79A7};
-    int l, i;
-    for (l = 0; l < 6; l++)
-        for (i = 0; i < 15; i++)
-            if (letra[l] & (1 << (14 - i)))
-                rect(x0 + l * t * 4 + (i % 3) * t, y0 + (i / 3) * t, t, t, c);
+    (void)x0;
+    /* Logotipo tipografico suave, centralizado; sem letras quadradas 3x5. */
+    texto("CHAPOLIN", 320.0f - (8 * 6.0f * (t * 0.66f)) * 0.5f,
+          y0, t * 0.66f, c);
 }
-static void texto(const char *s, float x, float y, float t, u64 c);
 
 #include "cenario.h"
 #include "personagem.h"

@@ -175,20 +175,20 @@ static void cenario(void)
             gsKit_prim_sprite_texture(gs, &tnuvem, d + i * 640, 30 + k * 90, 0, 0,
                                       d + i * 640 + 640, 150 + k * 90, 256, 64, 1, tc);
     }
-    for (i = 0; i < 5; i++) {                   /* passaros */
+    for (i = 0; i < 3; i++) {                   /* passaros */
         float x = fmodf(quadro * 0.8f + i * 37, 720) - 40;
         float y = 90 + (i % 3) * 14 + sinf(quadro * 0.02f + i) * 8;
         float a = sinf(quadro * 0.2f + i * 2) * 5;
         linha(x - 8, y - a, x, y, 2, RGB(30, 20, 40));
         linha(x, y, x + 8, y - a, 2, RGB(30, 20, 40));
     }
-    for (i = 0; i < 26; i++) {                  /* brilho na agua */
+    for (i = 0; i < 12; i++) {                  /* brilho na agua */
         float a = sinf(quadro * 0.07f + i * 1.7f);
         if (a > 0)
             rect(360 + (i * 53) % 150 + a * 6, 366 + (i * 29) % 60, 6 + a * 14, 2,
                  RGBA(255, 220, 160, (int)(a * 80)));
     }
-    for (i = 0; i < 18; i++) {                  /* vagalumes */
+    for (i = 0; i < 10; i++) {                  /* vagalumes */
         float x = fmodf(i * 97 + sinf(quadro * 0.01f + i) * 30 + 640, 640);
         float y = 420 - fmodf(quadro * 0.3f + i * 31, 150);
         float a = 0.5f + 0.5f * sinf(quadro * 0.08f + i);
