@@ -189,6 +189,31 @@ static void aura3(int i, float x, float pe, int frente)
 /* impactos e poeira: so visual, detectados pela mudanca de vida e de chao */
 static struct { float x, y; int t, tipo; } fx[16];
 static int hp_ant[2] = { 100, 100 }, chao_ant[2] = { 1, 1 };
+static struct { float x, y; int t; } mancha[24];
+static int prox_mancha = 0;
+static void sujar_chao(float x, float y)                /* sangue no piso abaixo do golpe */
+{
+    float chao = 1000;
+    int k;
+    for (k = 0; k < NPLAT; k++)
+        if (x > plat[fase][k][0] + 8 && x < plat[fase][k][1] - 8 && plat[fase][k][2] >= y &&
+            plat[fase][k][2] < chao) chao = plat[fase][k][2];
+    if (chao == 1000) return;
+    mancha[prox_mancha].x = x; mancha[prox_mancha].y = chao; mancha[prox_mancha].t = 600;
+    prox_mancha = (prox_mancha + 1) % 24;
+}
+static void desenhar_manchas(void)
+{
+    int k;
+    for (k = 0; k < 24; k++)
+        if (mancha[k].t) {
+            float x = mancha[k].x, y = mancha[k].y, w = 7 + k % 4 * 3;
+            int a = mancha[k].t > 100 ? 105 : mancha[k].t;
+            rect(x - w, y - 1, w * 2, 3, RGBA(110, 0, 8, a));
+            circ(x + w + 5, y + 1, 2, RGBA(110, 0, 8, a));
+            if (!pausado) mancha[k].t--;
+        }
+}
 static void novo_fx(float x, float y, int tipo)
 {
     int k;
@@ -200,7 +225,13 @@ static void detectar_fx(void)
     int i;
     for (i = 0; i < 2; i++) {
         float x = f[i].x + W / 2;
-        if (hp_ant[i] - f[i].hp >= 3) novo_fx(x, f[i].y + H / 2 - 6, 1);
+        if (hp_ant[i] - f[i].hp >= 3) {
+            float lado = f[!i].x < f[i].x ? 1 : -1;     /* espirra para longe do agressor */
+            novo_fx(x, f[i].y + H / 2 - 6, 1);
+            novo_fx(x, f[i].y + H / 2 - 10, lado > 0 ? 2 : 3);
+            sujar_chao(x + lado * 22, f[i].y + H / 2);
+            sujar_chao(x + lado * 40, f[i].y + H / 2);
+        }
         if (f[i].ground && !chao_ant[i]) novo_fx(x, f[i].y + H, 0);
         if (f[i].ground && fabsf(f[i].vx) > 2 && !(quadro % 9)) novo_fx(x - f[i].face * 10, f[i].y + H, 0);
         hp_ant[i] = f[i].hp; chao_ant[i] = f[i].ground;
@@ -216,6 +247,14 @@ static void desenhar_fx(void)
         if (!fx[k].tipo) {                              /* poeira */
             for (j = -1; j <= 1; j += 2)
                 circ(x + j * (6 + t * 1.4f), y - 3 - t * 0.3f, 3 + t * 0.35f, RGBA(215, 200, 175, 80 - t * 5));
+        } else if (fx[k].tipo >= 2) {                   /* sangue: gotas em arco */
+            float lado = fx[k].tipo == 2 ? 1 : -1;
+            for (j = 0; j < 11; j++) {
+                float vx = lado * (1.0f + j % 5 * 0.8f), vy = -4.5f + j % 4 * 1.3f;
+                float gx = x + vx * t, gy = y + vy * t + 0.22f * t * t;
+                linha(gx - vx * 1.4f, gy - (vy + 0.44f * t) * 1.4f, gx, gy, 2, RGBA(150, 0, 10, 120));
+                circ(gx, gy, 1.5f + j % 3 * 0.6f, RGBA(170, 5, 15, 128 - t * 4));
+            }
         } else {                                        /* impacto: clarao, anel e riscos */
             if (t < 6) circ(x, y, 22 - t * 2, RGBA(255, 250, 220, 110 - t * 16));
             for (j = 0; j < 8; j++) {
@@ -482,6 +521,7 @@ static void desenhar(void)
         else ilha(pl[0], pl[1], pl[2], i ? 40 : 110);
     }
     detectar_fx();
+    desenhar_manchas();
     for (i = 0; i < 2; i++) lutador(&f[i], i);
     for (i = 0; i < 2; i++) {                           /* marca de quem e quem */
         float x = f[i].x + W / 2, y = f[i].y - 30 - f[i].evo * 6;

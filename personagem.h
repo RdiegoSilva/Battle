@@ -31,6 +31,14 @@ static void M2(float ax, float ay, float bx, float by, float e1, float e2, u64 c
     tri(x0 - nx * r0, y0 - ny * r0, x1 + nx * r1, y1 + ny * r1, x1 - nx * r1, y1 - ny * r1, k);
     circ(x0, y0, r0, k);
     circ(x1, y1, r1, k);
+    if (!contorno) {                    /* volume: sombra de um lado, luz do outro */
+        float z = nx * pd - ny > 0 ? -1 : 1;
+        float ax0 = nx * r0 * z, ay0 = ny * r0 * z, ax1 = nx * r1 * z, ay1 = ny * r1 * z;
+        u64 som = RGBA(10, 0, 30, 55);
+        tri(x0 + ax0 * .25f, y0 + ay0 * .25f, x0 + ax0, y0 + ay0, x1 + ax1, y1 + ay1, som);
+        tri(x0 + ax0 * .25f, y0 + ay0 * .25f, x1 + ax1, y1 + ay1, x1 + ax1 * .25f, y1 + ay1 * .25f, som);
+        linha(x0 - ax0 * .55f, y0 - ay0 * .55f, x1 - ax1 * .55f, y1 - ay1 * .55f, 1.2f * ps, RGBA(255, 245, 225, 45));
+    }
 }
 static void T(float ax, float ay, float bx, float by, float cx, float cy, u64 c)
 {
@@ -634,6 +642,17 @@ static void boneco(const Fighter *p, int i, float x, float pe, float escala)
         }
         if (!contorno) {
             Q(inc - 10, oy_ - 1, inc - 4, oy_ - 1, -2, qy, -7, qy, o.esc);
+            if (tipo != HEROI) {                          /* peitoral, abdomen e luz */
+                u64 som = RGBA(10, 0, 30, 60);
+                M(inc - 3, oy_ + 6, inc + 8, oy_ + 5, 1.3f, som);
+                M(inc * .7f + 2, oy_ + 7, inc * .4f + 2, qy - 1, 1, som);
+                M(inc * .6f - 1, oy_ + 11, inc * .6f + 5, oy_ + 11, 1, som);
+                M(inc + 9, oy_, inc * .5f + 6, oy_ + 9, 1.6f, RGBA(255, 245, 225, 55));
+            }
+            if (p->morte || (p->hp > 0 && p->hp < 45)) {
+                M(inc - 2, oy_ + 3, inc + 4, oy_ + 9, 1.5f, RGB(140, 5, 10));
+                B(inc + 1, oy_ + 12, 2.2f, RGBA(140, 5, 10, 90));
+            }
             if (tipo == LUTADOR) {                        /* gola do quimono */
                 T(inc - 3, oy_ - 3, inc + 8, oy_ - 3, inc * .4f + 3, oy_ + 8, o.pele);
                 M(inc - 4, oy_ - 3, inc * .4f + 3, oy_ + 8, 2.4f, RGB(245, 240, 230));
@@ -717,7 +736,17 @@ static void boneco(const Fighter *p, int i, float x, float pe, float escala)
         {                                                 /* cabeca menor, proporcional */
             float ax = px0, ay = py0, as = ps;
             px0 = LX(inc * 1.2f + 1); py0 = LY(cy); ps = as * (tipo == HEROI ? 0.82f : 0.74f);
+            ps *= 0.88f;                              /* cabeca menor: proporcao mais real */
             cabeca(tipo, &o, 0, 0, ev, dor);
+            if (!contorno) {
+                M(-4.5f, 0, -5, 3, 3, o.pele2);               /* orelha */
+                M(-3, 8, 5, 9, 2.5f, RGBA(40, 0, 20, 45));    /* sombra do queixo */
+                if (p->morte || (p->hp > 0 && p->hp < 45)) {  /* ferido */
+                    M(2, -6, 6, -3, 1.3f, RGB(150, 5, 10));
+                    M(6, -3, 6, 4, 1, RGBA(150, 5, 10, 100));
+                }
+            }
+            ps /= 0.88f;
             px0 = ax; py0 = ay; ps = as;
         }
         M2(inc + 6, oy_ + 1, cot[1][0], cot[1][1], 7, 4.8f, o.cor);
