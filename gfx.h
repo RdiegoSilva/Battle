@@ -455,11 +455,22 @@ static void ic_estrela(float x, float y, u64 c)
 }
 static void barra_hud(float x, float y, float w, float h, float v, u64 c)
 {
+    float preenchido;
+    int k;
     v = fminf(fmaxf(v, 0), 1);
-    rect(x - 2, y - 2, w + 4, h + 4, TINTA_HUD);
-    rect(x, y, w, h, RGB(55, 55, 70));
-    rect(x, y, w * v, h, c);
-    rect(x, y, w * v, h * 0.3f, RGBA(255, 255, 255, 40));      /* brilho */
+    preenchido = w * v;
+    /* moldura chanfrada, fundo escuro e preenchimento com brilho superior */
+    rect(x - 2, y - 2, w + 4, h + 4, RGB(8, 8, 20));
+    rect(x - 1, y - 1, w + 2, h + 2, RGB(95, 100, 125));
+    rect(x, y, w, h, RGB(28, 30, 44));
+    if (preenchido > 0.5f) {
+        grad(x, y, preenchido, h, c, RGBA(255, 255, 255, 125));
+        rect(x, y, preenchido, h * 0.28f, RGBA(255, 255, 255, 65));
+        rect(x, y + h - 1, preenchido, 1, RGBA(0, 0, 0, 90));
+    }
+    /* divisorias discretas ajudam a ler o nivel da barra */
+    for (k = 1; k < 4; k++)
+        rect(x + w * k * 0.25f, y + 1, 1, h - 2, RGBA(8, 8, 18, 95));
 }
 static void painel(Fighter *p, int i)
 {
@@ -469,9 +480,15 @@ static void painel(Fighter *p, int i)
     float energia = p->evo == 2 ? 1.0f : p->barra / 100.0f;
     char num[4];
 
-    grad(x, 348, 230, 86, RGBA(10, 10, 30, 110), RGBA(10, 10, 30, 80));
+    static const char *nomes[NKIT] = { "LUTADOR", "COWBOY", "VAMPIRO", "CHAPOLIN", "NINJA", "LOBISOMEM", "BRUXA" };
+    /* painel metalico com borda dupla e luz na borda superior */
+    rect(x - 3, 345, 236, 91, RGB(5, 6, 18));
+    rect(x - 1, 347, 232, 87, RGB(75, 82, 112));
+    grad(x, 348, 230, 86, RGBA(24, 27, 48, 112), RGBA(8, 9, 25, 108));
+    rect(x + 2, 349, 226, 1, RGBA(255, 255, 255, 85));
     rect(x, 348, 230, 3, cor);
     rect(x + 5, 355, 54, 54, TINTA_HUD);                /* retrato */
+    texto(nomes[kit[i]], x + 66, 350, 1.7f, RGB(245, 240, 255));
     rect(x + 7, 357, 50, 50, cor);
     grad(x + 10, 360, 44, 44, RGB(60, 50, 90), RGB(30, 24, 50));
     retrato(x + 32, 387, 1.15f, kit[i], i, p->evo);
@@ -516,6 +533,8 @@ static void painel(Fighter *p, int i)
     }
     if (p->barra >= 100 && p->evo < 2 && (quadro & 16) && humano && !p->trans)
         texto("APERTE R1", x + 68, 325, 3, RGB(255, 230, 90));
+    rect(x + 65, 374, 157, 1, RGBA(180, 190, 230, 35));
+    rect(x + 65, 410, 157, 1, RGBA(180, 190, 230, 35));
 }
 static void camera_tela(void) { camx = 320; camy = 240; cz = 1; }
 

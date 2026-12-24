@@ -1,12 +1,16 @@
-CHAPOLIN FIGHT - ajuste de fonte e desempenho
+CHAPOLIN FIGHT - pacote com upgrade visual
 
-Alteracoes:
-- Fonte suavizada por atlas de textura anti-aliased (font_atlas.h), sem fonte bitmap 5x7.
-- Logotipo CHAPOLIN redesenhado usando a nova fonte.
-- Circulos usam vertices pre-calculados, evitando sinf/cosf repetidos em cada primitiva.
-- Linhas usam aproximacao de comprimento para evitar sqrtf em cada chamada.
-- Reduzidos efeitos decorativos de fundo por frame (passaros, brilhos e vagalumes).
-- Os dois lutadores sao atualizados em todos os frames para movimento consistente.
+Upgrade aplicado:
+- HUD com painéis metálicos, bordas duplas, brilho e barras segmentadas.
+- Identificação do personagem exibida no painel de cada jogador.
+- Acabamento extra nos lutadores: reflexos, costuras e detalhes de material.
+- Mantidos os personagens, controles, arenas, animações e lógica de combate.
 
-Compilar no ambiente PS2SDK: make clean && make
-Observacao: o ambiente de edicao nao possui PS2SDK/GSKit para executar uma compilacao real nem validar FPS no PCSX2.
+O projeto continua usando renderização 2D por primitivas do GSKit, com aparência
+2.5D/era PS2. Não é um renderer 3D poligonal real como Digimon Rumble Arena 2.
+Para compilar, use um ambiente PS2SDK + gsKit configurado e execute:
+
+    make clean && make
+
+Observação: este ambiente não possui PS2SDK/gsKit instalado; portanto a compilação
+final e a validação visual no PCSX2 precisam ser feitas no ambiente do projeto.

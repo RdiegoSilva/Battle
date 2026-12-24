@@ -915,6 +915,28 @@ static void boneco(const Fighter *p, int i, float x, float pe, float escala)
     }
     contorno = 0;
 
+    /* acabamento extra de material: costuras, reflexos e pequenas placas.
+       Mantem a silhueta original, mas deixa o boneco menos chapado. */
+    if (!sombra && !p->morte) {
+        u64 reflexo = RGBA(255, 245, 225, 62);
+        u64 costura = RGBA(12, 8, 24, 72);
+        M(inc - 7, oy_ - 2, inc - 3, oy_ - 4, 1.0f, reflexo);
+        M(inc + 4, oy_ - 3, inc + 8, oy_ - 1, 1.0f, reflexo);
+        M(inc - 4, oy_ + 8, inc + 3, oy_ + 8, 0.9f, costura);
+        if (tipo != HEROI && tipo != BRUXA) {
+            M(inc - 5, oy_ + 2, inc - 2, oy_ + 5, 1.0f, reflexo);
+            M(inc + 6, oy_ + 2, inc + 8, oy_ + 5, 0.9f, costura);
+        }
+        /* brilho nas botas e pequenas linhas de acabamento nas pernas */
+        M(fo[0][0] - 3, fo[0][1] - 2, fo[0][0] + 1, fo[0][1] - 2, 0.9f, reflexo);
+        M(fo[1][0] - 3, fo[1][1] - 2, fo[1][0] + 1, fo[1][1] - 2, 0.9f, reflexo);
+        if (ev) {
+            int ar, ag, ab;
+            tema(tipo, ev, &ar, &ag, &ab);
+            M(inc - 8, oy_ - 5, inc + 7, oy_ - 5, 1.0f, RGBA(ar, ag, ab, 85));
+        }
+    }
+
     if (ativo) {                                          /* rastro do golpe */
         int pes = chute || (mergulho && tipo == LUTADOR);
         float ax = pes ? fo[1][0] : mao[1][0], ay = pes ? fo[1][1] - 4 : mao[1][1];
