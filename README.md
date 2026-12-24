@@ -1,16 +1,14 @@
-CHAPOLIN FIGHT - pacote com upgrade visual
+CHAPOLIN FIGHT — pacote atualizado
 
-Upgrade aplicado:
-- HUD com painéis metálicos, bordas duplas, brilho e barras segmentadas.
-- Identificação do personagem exibida no painel de cada jogador.
-- Acabamento extra nos lutadores: reflexos, costuras e detalhes de material.
-- Mantidos os personagens, controles, arenas, animações e lógica de combate.
+Alterações nesta versão:
+- Nome exibido do primeiro personagem alterado de LUTADOR para BRUCE no seletor, HUD e tela de vitória.
+- Mantidas as identificações internas do personagem (enum LUTADOR) para preservar golpes, animações, poderes e compatibilidade com a lógica existente.
+- Mantido o acabamento visual 2.5D já presente: contornos, sombras, reflexos, detalhes de roupa e HUD metálico.
 
-O projeto continua usando renderização 2D por primitivas do GSKit, com aparência
-2.5D/era PS2. Não é um renderer 3D poligonal real como Digimon Rumble Arena 2.
-Para compilar, use um ambiente PS2SDK + gsKit configurado e execute:
+IMPORTANTE SOBRE OS GRÁFICOS:
+O projeto atual desenha os personagens com primitivas 2D do GSKit. O resultado pode receber melhorias de volume e sombreamento, mas ainda não é um modelo 3D poligonal sólido como Digimon Rumble Arena 2. Para chegar a esse nível, será necessário criar/importar modelos 3D (malhas, materiais e animações) e implementar um renderer 3D no projeto. A imagem de referência incluída no pacote é apenas conceito visual, não é um modelo utilizável pelo jogo.
 
+Compilação (em ambiente PS2SDK + gsKit configurado):
     make clean && make
 
-Observação: este ambiente não possui PS2SDK/gsKit instalado; portanto a compilação
-final e a validação visual no PCSX2 precisam ser feitas no ambiente do projeto.
+A compilação não foi executada neste ambiente porque PS2SDK/gsKit não estão instalados.

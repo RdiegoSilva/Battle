@@ -480,7 +480,7 @@ static void painel(Fighter *p, int i)
     float energia = p->evo == 2 ? 1.0f : p->barra / 100.0f;
     char num[4];
 
-    static const char *nomes[NKIT] = { "LUTADOR", "COWBOY", "VAMPIRO", "CHAPOLIN", "NINJA", "LOBISOMEM", "BRUXA" };
+    static const char *nomes[NKIT] = { "BRUCE", "COWBOY", "VAMPIRO", "CHAPOLIN", "NINJA", "LOBISOMEM", "BRUXA" };
     /* painel metalico com borda dupla e luz na borda superior */
     rect(x - 3, 345, 236, 91, RGB(5, 6, 18));
     rect(x - 1, 347, 232, 87, RGB(75, 82, 112));
@@ -754,7 +754,7 @@ static void desenhar(void)
         if (vencedor >= 0) {
             rect(0, 0, 640, 448, RGBA(0, 0, 0, 70));
             {   /* mostra o nome de quem venceu, sobre uma faixa da cor do time */
-                static const char *vence[NKIT] = { "LUTADOR VENCEU", "COWBOY VENCEU",
+                static const char *vence[NKIT] = { "BRUCE VENCEU", "COWBOY VENCEU",
                                                    "VAMPIRO VENCEU", "CHAPOLIN VENCEU",
                                                    "NINJA VENCEU",
                                                    "LOBISOMEM VENCEU", "BRUXA VENCEU" };

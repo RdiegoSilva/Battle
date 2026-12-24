@@ -118,7 +118,7 @@ static void cabecalho(const char *t, const char *rodape)
 /* quatro cartoes em cima, os dois escolhidos embaixo */
 static void seletor(void)
 {
-    static const char *nome[NKIT] = { "LUTADOR", "COWBOY", "VAMPIRO", "CHAPOLIN", "NINJA", "LOBISOMEM", "BRUXA" };
+    static const char *nome[NKIT] = { "BRUCE", "COWBOY", "VAMPIRO", "CHAPOLIN", "NINJA", "LOBISOMEM", "BRUXA" };
     static const char *classe[NKIT] = { "ENERGIA", "PISTOLEIRO", "CHUVA DE MORCEGOS", "MARRETA BIONICA", "SHURIKEN", "BOTE SELVAGEM", "POCOES" };
     u64 branco = RGB(255, 255, 255), ouro = RGB(255, 205, 50);
     u64 cor[2] = { RGB(240, 75, 60), RGB(60, 140, 255) };
