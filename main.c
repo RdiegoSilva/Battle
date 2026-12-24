@@ -34,6 +34,8 @@ typedef struct {
     int uivo, voo, chuva;               /* lobisomem e bruxa */
     struct { float x, y, vx, vy; int vida; } pocao[2], poca[2], cav[8];
     int eco, cortes;                    /* ninja: golpe do clone e super */
+    int esp, esp_cd, veneno;            /* L1+QUADRADO e feitico */
+    struct { float x, y, vx; int vida; } feit;
     int morte;                          /* quadros desde que caiu sem vida */
 } Fighter;
 
@@ -81,6 +83,7 @@ static void nascer(int i)
     p->dash = p->dash_ar = p->invoca = p->mordidas = 0;
     p->soando = p->paralisado = p->morte = p->extra_t = p->pazada = p->eco = p->cortes = p->uivo = p->chuva = 0;
     p->voo = 70;
+    p->esp = p->esp_cd = p->veneno = 0; p->feit.vida = 0;
     memset(p->pocao, 0, sizeof p->pocao); memset(p->poca, 0, sizeof p->poca); memset(p->cav, 0, sizeof p->cav);
     memset(p->morcego, 0, sizeof p->morcego);
     memset(p->bala, 0, sizeof p->bala);
@@ -139,6 +142,7 @@ static void acertar(Fighter *p, Fighter *o, int dano, float base,
     if (o->segura) { o->segura = 0; f[o == &f[0]].preso = 0; }    /* solta quem segurava */
     o->agarra = o->dash = o->invoca = 0;
     o->soando = o->paralisado = 0;
+    o->esp = 0;                         /* golpe cancela o poder */
     o->hp -= dano;
     if (kit[p - f] == LOBO && p->evo == 2 && !p->morte) {          /* rouba vida */
         p->hp += dano / 3;
@@ -265,7 +269,13 @@ static void atualizar(int i, int btn)
         if (!p->dash) { p->vx *= 0.3f; p->vy *= 0.4f; p->atk = 0; }
     }
     else if (p->invoca) { p->invoca--; p->vx = 0; }
-    else if (p->segura) p->vx = 0;
+    else if (p->segura || p->esp) p->vx = 0;
+    else if ((btn & PAD_L1) && (novo & PAD_SQUARE) && p->ground && !p->atk && !p->agarra &&
+             !p->cool && !p->esp_cd) {                           /* poder de cada um */
+        p->defendendo = 0; p->baixo = p->up = 0;
+        p->arma = kit[i] == MECANICO; p->strong = 1; p->hit = 1;  /* so a pose; o dano vem abaixo */
+        p->atk = 26; p->cool = 34; p->esp = 22; p->esp_cd = 240;
+    }
     else if ((btn & PAD_L1) && p->ground && !p->atk && !p->agarra) {     /* defesa */
         p->defendendo = 1;
         p->vx *= 0.6f;
@@ -375,6 +385,57 @@ static void atualizar(int i, int btn)
         }
     }
 
+    if (p->esp_cd) p->esp_cd--;
+    if (p->esp && --p->esp == 10) {
+        float d = (o->x - p->x) * p->face, dy = fabsf(o->y - p->y);
+        int livre = !o->dodge && !o->trans;
+        switch (kit[i]) {
+        case LUTADOR:   /* soco explosivo */
+            if (livre && d > -10 && d < 80 && dy < 40) acertar(p, o, 18, 9.0f, 0.08f, 0, p->face);
+            break;
+        case COWBOY:    /* leque de balas */
+            for (k = -2; k <= 2; k++) disparar(p, k * 0.8f, 12.0f, 40, 0, 1);
+            break;
+        case COVEIRO:   /* mordida que rouba vida */
+            if (livre && d > -10 && d < 56 && dy < 30) {
+                if (!o->defendendo) { p->hp += 14; if (p->hp > 100) p->hp = 100; }
+                acertar(p, o, 14, 4.0f, 0.05f, 0, p->face);
+            }
+            break;
+        case MECANICO:  /* marretada forte */
+            if (livre && d > -12 && d < 90 && dy < 46) acertar(p, o, 24, 13.0f, 0.1f, 0, p->face);
+            break;
+        case NINJA:     /* some e corta pelas costas */
+            faiscas(p->x + W / 2, p->y + H / 2);
+            p->x = fminf(fmaxf(o->x - o->face * 34, fase ? 0 : 225), fase ? MUNDO - W : 1025);
+            p->y = o->y; p->face = o->x >= p->x ? 1 : -1; p->dodge = 12;
+            if (livre) acertar(p, o, 13, 5.0f, 0.05f, 0, p->face);
+            break;
+        case LOBO:      /* uivo que empurra para os dois lados */
+            if (livre && fabsf(o->x - p->x) < 100 && dy < 60)
+                acertar(p, o, 13, 10.0f, 0.09f, 0, o->x >= p->x ? 1 : -1);
+            break;
+        case BRUXA:     /* duas pocoes */
+            for (k = 0; k < 2; k++) {
+                p->pocao[k].x = p->x + W / 2 + p->face * 20; p->pocao[k].y = p->y;
+                p->pocao[k].vx = p->face * (k ? 3.5f : 6.5f); p->pocao[k].vy = -5.0f;
+                p->pocao[k].vida = 90;
+            }
+            break;
+        }
+        tremor = 8;
+    }
+    if (p->feit.vida) {                 /* feitico da bruxa */
+        p->feit.vida--; p->feit.x += p->feit.vx;
+        if (!o->morte && !o->dodge && !o->trans && fabsf(p->feit.x - o->x - W / 2) < 22 &&
+            fabsf(p->feit.y - o->y - H / 2) < 28) {
+            p->feit.vida = 0;
+            if (!o->defendendo) o->veneno = 180;          /* 3 segundos */
+            acertar(p, o, 5, 3.0f, 0.02f, 0, p->face);
+        }
+    }
+    if (o->veneno && !o->morte && !(--o->veneno % 30)) { o->hp -= 3; if (o->hp < 0) o->hp = 0; }
+
     if (!p->trans && !p->preso && !p->dash) p->vy += 0.5f;
     if (kit[i] == BRUXA && p->evo && !p->ground && !p->stun && !p->jumps && p->voo > 0 &&
         (btn & PAD_TRIANGLE)) { p->vy = -2.2f; p->voo--; }              /* vassoura */
@@ -420,15 +481,11 @@ static void atualizar(int i, int btn)
                     p->hit = 1;
                 }
             }
-        } else if (p->arma && kit[i] == BRUXA) {        /* lanca pocoes */
-            if (p->atk == 12)
-                for (k = 0; k < (p->evo == 2 ? 2 : 1); k++) {
-                    p->pocao[k].x = p->x + W / 2 + p->face * 20;
-                    p->pocao[k].y = p->y;
-                    p->pocao[k].vx = p->face * (k ? 3.5f : 6.0f);
-                    p->pocao[k].vy = -5.0f;
-                    p->pocao[k].vida = 90;
-                }
+        } else if (p->arma && kit[i] == BRUXA) {        /* feitico */
+            if (p->atk == 12) {
+                p->feit.x = p->x + W / 2 + p->face * 24; p->feit.y = p->y + H / 2 - 4;
+                p->feit.vx = p->face * (p->evo == 2 ? 11.0f : 8.5f); p->feit.vida = 55;
+            }
         } else if (p->arma && kit[i] == NINJA) {        /* shuriken (o clone joga junto) */
             if (p->atk == 12) {
                 disparar(p, 0, 13.0f, 35, 0, 1);

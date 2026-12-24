@@ -44,6 +44,9 @@ static int pensar(int eu)
 
     if (a->defesa) { a->defesa--; return PAD_L1 | dir; }   /* segurando a defesa */
 
+    if (pronto && !p->esp_cd && p->ground && !protegido && adx < 75 && fabsf(dy) < 30 && sorte(60) == 0)
+        return dir | PAD_L1 | PAD_SQUARE;                      /* poder */
+
     /* transformar quando for seguro */
     if (p->barra >= 100 && p->evo < 2 && (adx > 100 || o->stun || sorte(90) == 0))
         b |= PAD_R1;
