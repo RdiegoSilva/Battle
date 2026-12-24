@@ -36,7 +36,7 @@ static GSGLOBAL *gs;
 static char padbuf[2][256] __attribute__((aligned(64)));
 static Fighter f[2];
 static int vencedor = -1;
-enum { TELA_MENU, TELA_PREPARAR, TELA_CONTROLES, TELA_LUTA };
+enum { TELA_MENU, TELA_PREPARAR, TELA_FASE, TELA_CONTROLES, TELA_CREDITOS, TELA_LUTA };
 enum { LUTADOR, COWBOY, COVEIRO, MECANICO, NKIT };
 /* O quarto lutador recebeu o visual do Chapolin; mantem o nome antigo para compatibilidade. */
 #define HEROI MECANICO

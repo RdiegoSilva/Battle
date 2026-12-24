@@ -4,30 +4,33 @@ static int antes_menu = 0xFFFF;
 
 static void menu_soltar(void) { antes_menu = 0xFFFF; }
 
+/* Fonte arcade 5x7: legivel em TV e sem textura externa. */
+static const unsigned char *glifo(char c)
+{
+    static const unsigned char g[36][7] = {
+      {14,17,19,21,25,17,14},{4,12,4,4,4,4,14},{14,17,1,2,4,8,31},{30,1,1,14,1,1,30},
+      {2,6,10,18,31,2,2},{31,16,16,30,1,1,30},{6,8,16,30,17,17,14},{31,1,2,4,8,8,8},
+      {14,17,17,14,17,17,14},{14,17,17,15,1,2,12},{14,17,17,31,17,17,17},{30,17,17,30,17,17,30},
+      {14,17,16,16,16,17,14},{30,17,17,17,17,17,30},{31,16,16,30,16,16,31},{31,16,16,30,16,16,16},
+      {14,17,16,23,17,17,15},{17,17,17,31,17,17,17},{14,4,4,4,4,4,14},{7,2,2,2,18,18,12},
+      {17,18,20,24,20,18,17},{16,16,16,16,16,16,31},{17,27,21,21,17,17,17},{17,25,21,19,17,17,17},
+      {14,17,17,17,17,17,14},{30,17,17,30,16,16,16},{14,17,17,17,21,18,13},{30,17,17,30,20,18,17},
+      {15,16,16,14,1,1,30},{31,4,4,4,4,4,4},{17,17,17,17,17,17,14},{17,17,17,17,17,10,4},
+      {17,17,17,21,21,21,10},{17,17,10,4,10,17,17},{17,17,10,4,4,4,4},{31,1,2,4,8,16,31}
+    };
+    if(c>='0'&&c<='9') return g[c-'0'];
+    if(c>='A'&&c<='Z') return g[10+c-'A'];
+    return 0;
+}
 static void texto(const char *s, float x, float y, float t, u64 c)
 {
-    static const u16 az[26] = {
-        0x2BED,0x6BAE,0x3923,0x6B6E,0x79A7,0x79A4,0x396B,0x5BED,0x7497,0x126A,
-        0x5BAD,0x4927,0x5FED,0x6B6D,0x2B6A,0x6BA4,0x2B7B,0x6BAD,0x388E,0x7492,
-        0x5B6F,0x5B6A,0x5BFD,0x5AAD,0x5A92,0x72A7 };
-    int i;
-    for (; *s; s++, x += t * 4) {
-        u16 g = 0;
-        if (*s >= 'A' && *s <= 'Z') g = az[*s - 'A'];
-        else if (*s == '1') g = 0x2C97;
-        else if (*s == '2') g = 0x62A7;
-        else if (*s == '3') g = 0x72CF;
-        for (i = 0; i < 15; i++)
-            if (g & (1 << (14 - i)))
-                rect(x + (i % 3) * t, y + (i / 3) * t, t, t, c);
+    int r,col;
+    for(;*s;s++,x+=6*t) { const unsigned char *a=glifo(*s); if(*s==' ') continue;
+        for(r=0;r<7;r++) for(col=0;col<5;col++) if(a && (a[r]&(1<<(4-col)))) rect(x+col*t,y+r*t,t,t,c);
     }
 }
 static void centro(const char *s, float y, float t, u64 c)
-{
-    int n = 0;
-    while (s[n]) n++;
-    texto(s, 320 - (n * 4 - 1) * t / 2, y, t, c);
-}
+{ int n=0; while(s[n]) n++; texto(s,320-(n*6-1)*t/2,y,t,c); }
 
 static void menu_atualizar(int b1, int b2)
 {
@@ -35,28 +38,31 @@ static void menu_atualizar(int b1, int b2)
     int novo = b1 & ~antes_menu, novo2 = b2 & ~antes2;
     int lado = ((novo & PAD_RIGHT) != 0) - ((novo & PAD_LEFT) != 0);
     antes_menu = b1; antes2 = b2;
-
     if (tela == TELA_MENU) {
-        if (novo & PAD_UP) item = (item + 2) % 3;
-        if (novo & PAD_DOWN) item = (item + 1) % 3;
+        if (novo & PAD_UP) item = (item + 4) % 5;
+        if (novo & PAD_DOWN) item = (item + 1) % 5;
         if (novo & (PAD_CROSS | PAD_START)) {
             if (item == 2) tela = TELA_CONTROLES;
+            else if (item == 3) tela = TELA_CREDITOS;
+            else if (item == 4) item = 0;
             else { jogadores = item + 1; linha_sel = 0; tela = TELA_PREPARAR; }
         }
         return;
     }
-    if (novo & PAD_CIRCLE) { tela = TELA_MENU; return; }
-    if (tela == TELA_CONTROLES) return;
-
-    if (novo & PAD_UP) linha_sel = (linha_sel + 2) % 3;
-    if (novo & PAD_DOWN) linha_sel = (linha_sel + 1) % 3;
-    if (lado) {
-        if (linha_sel == 2) fase = !fase;
-        else kit[linha_sel] = (kit[linha_sel] + lado + NKIT) % NKIT;
+    if (novo & PAD_CIRCLE) { tela = (tela == TELA_FASE) ? TELA_PREPARAR : TELA_MENU; return; }
+    if (tela == TELA_CONTROLES || tela == TELA_CREDITOS) return;
+    if (tela == TELA_PREPARAR) {
+        if (novo & (PAD_UP | PAD_DOWN)) linha_sel = jogadores == 2 ? 1-linha_sel : 0;
+        if (lado) { int j = jogadores == 1 ? 0 : linha_sel; kit[j] = (kit[j] + lado + NKIT) % NKIT; }
+        if (jogadores == 2 && (novo2 & (PAD_LEFT | PAD_RIGHT)))
+            kit[1] = (kit[1] + ((novo2 & PAD_RIGHT) ? 1 : NKIT-1)) % NKIT;
+        if (novo & (PAD_CROSS | PAD_START)) tela = TELA_FASE;
+        return;
     }
-    if (jogadores == 2 && (novo2 & (PAD_LEFT | PAD_RIGHT)))
-        kit[1] = (kit[1] + ((novo2 & PAD_RIGHT) ? 1 : NKIT - 1)) % NKIT;
-    if (novo & (PAD_CROSS | PAD_START)) { reiniciar(); tela = TELA_LUTA; }
+    if (tela == TELA_FASE) {
+        if (lado) fase = !fase;
+        if (novo & (PAD_CROSS | PAD_START)) { reiniciar(); tela = TELA_LUTA; }
+    }
 }
 
 static void moldura(float x, float y, float w, float h, float e, u64 c)
@@ -80,6 +86,11 @@ static void pausa_desenhar(void)
 {
     static const char *op[3] = { "CONTINUAR", "REINICIAR", "SAIR AO MENU" };
     int i;
+    /* O HUD de desenhar() termina restaurando a camera do mundo.
+       A pausa e uma interface fixa: forca coordenadas 640x448 antes
+       de desenhar o fundo escuro e o painel centralizado. */
+    camera_tela();
+    ox = oy = 0;
     rect(0, 0, 640, 448, RGBA(5, 5, 18, 185));
     caixa(174, 112, 292, 226);
     escrito("JOGO PAUSADO", 320, 140, 6, RGB(255, 205, 50));
@@ -171,7 +182,7 @@ static void seletor_fase(void)
 
 static void menu_desenhar(void)
 {
-    static const char *op[3] = { "1 JOGADOR", "2 JOGADORES", "CONTROLES" };
+    static const char *op[5] = { "1 JOGADOR", "2 JOGADORES", "CONTROLES", "CREDITOS", "SAIR" };
     u64 branco = RGB(255, 255, 255), ouro = RGB(255, 205, 50);
     int i;
     quadro++;
@@ -184,19 +195,24 @@ static void menu_desenhar(void)
     titulo(203, 39, 10, ouro);
 
     if (tela == TELA_MENU) {
-        for (i = 0; i < 3; i++) {
-            float y = 152 + i * 58;
-            caixa(190, y, 260, 44);
-            if (i == item) moldura(186, y - 4, 268, 52, 4, ouro);
-            escrito(op[i], 320, y + 10, 5, i == item ? ouro : branco);
-        }
-        exibir(95, 340, 0, 2.3f);
-        exibir(545, 340, 1, 2.3f);
-        escrito("X CONFIRMAR", 320, 400, 3, branco);
+        escrito("CHAPOLIN FIGHT", 320, 94, 6, ouro);
+        for (i = 0; i < 5; i++) { float y = 145 + i * 43; caixa(205,y,230,34);
+            if(i==item) moldura(201,y-4,238,42,3,ouro);
+            escrito(op[i],320,y+8,3,i==item?ouro:branco); }
+        exibir(92,360,3,2.1f); exibir(548,360,1,2.1f);
+        escrito("X CONFIRMAR   START SELECIONAR",320,414,2,branco);
     } else if (tela == TELA_PREPARAR) {
-        seletor();
-        seletor_fase();
-        escrito("X LUTAR     CIRCULO VOLTAR", 320, 412, 3, branco);
+        escrito("1  ESCOLHA OS PERSONAGENS",320,75,4,ouro); seletor();
+        escrito("X AVANCAR     CIRCULO VOLTAR",320,412,3,branco);
+    } else if (tela == TELA_FASE) {
+        escrito("2  ESCOLHA A FASE",320,95,5,ouro); seletor_fase();
+        escrito("ESQUERDA / DIREITA - ESCOLHER",320,285,2,branco);
+        escrito("X INICIAR LUTA   CIRCULO VOLTAR",320,412,3,branco);
+    } else if (tela == TELA_CREDITOS) {
+        caixa(105,110,430,260); escrito("CREDITOS",320,135,6,ouro);
+        centro("CHAPOLIN FIGHT",205,4,branco); centro("DESENVOLVIMENTO INDEPENDENTE",242,2,branco);
+        centro("JOGO FEITO PARA PLAYSTATION 2",270,2,branco); centro("OBRIGADO POR JOGAR",310,3,ouro);
+        escrito("CIRCULO VOLTAR",320,400,3,branco);
     } else {
         static const char *aj[9] = { "TRIANGULO PULAR", "X BATER  3 SEGUIDOS FORTE",
             "NO AR  BAIXO E X", "QUADRADO ESPECIAL", "CIRCULO AGARRAR", "L1 DEFENDER",
