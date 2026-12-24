@@ -342,7 +342,15 @@ static void desenhar(void)
         for (i = 0; i < 2; i++) painel(&f[i], i);
         if (vencedor >= 0) {
             rect(0, 0, 640, 448, RGBA(0, 0, 0, 70));
-            titulo(204, 80, 10, vencedor ? RGB(60, 130, 255) : RGB(240, 75, 60));
+            {   /* mostra o nome de quem venceu, sobre uma faixa da cor do time */
+                static const char *vence[NKIT] = { "LUTADOR VENCEU", "COWBOY VENCEU",
+                                                   "VAMPIRO VENCEU", "CHAPOLIN VENCEU" };
+                const char *s = vence[kit[vencedor]];
+                float tx = 320 - (strlen(s) * 6 - 0.3f) * 5 / 2;
+                rect(0, 72, 640, 52, vencedor ? RGBA(40, 90, 200, 90) : RGBA(200, 50, 45, 90));
+                texto(s, tx + 3, 83, 5, TINTA_HUD);
+                texto(s, tx, 80, 5, RGB(255, 205, 50));
+            }
             cz = 1.8f; camx = f[vencedor].x + W / 2; camy = f[vencedor].y + 10;
             lutador(&f[vencedor], vencedor);
         }

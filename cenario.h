@@ -46,7 +46,12 @@ static void predio(float x, float y, float w, int r, int g, int b, const char *n
         rect(x + 8, y + 56, w - 16, 26, mad);
         rect(x + 11, y + 59, w - 22, 20, friso);
         circ(x + 14, y + 62, 1.5f, mad); circ(x + w - 14, y + 62, 1.5f, mad);
-        texto(nome, m - (n * 4 - 1) * 1.5f, y + 61.5f, 3, RGB(120, 40, 25));
+        /* texto() usa coordenadas de tela: converte pela camera (PX/PY) e
+           reduz a letra para o nome caber dentro da placa */
+        float t = fminf(2.6f, (w - 30) / (n * 6.0f));
+        float tx = m - (n * 6 - 0.3f) * t / 2;
+        float ty = y + 69 - 3.6f * t;
+        texto(nome, PX(tx), PY(ty), t * cz, RGB(120, 40, 25));
     }
     rect(x - 4, 252, w + 8, 18, RGB(35, 20, 25));
     for (k = 0; k < w + 6; k += 14) {                                /* toldo listrado */
