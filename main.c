@@ -162,16 +162,17 @@ static void disparar(Fighter *p, float espalha, float vel, int vida, float alt, 
         }
 }
 
-/* super do coveiro: morcegos saem dele e voam em linha reta para a frente */
+/* super do Vampiro: uma revoada de morcegos avanca em ondas */
 static void chuva(Fighter *p)
 {
     int k, n = 12 + p->evo * 3;
     for (k = 0; k < n; k++) {
         p->morcego[k].x = p->x + W / 2 + p->face * 24;
         p->morcego[k].y = p->y + 18;
-        p->morcego[k].vx = p->face * 7.0f;
-        p->morcego[k].vy = 0;
-        p->morcego[k].espera = k * 4;
+        /* velocidades variadas para formar uma revoada, nao uma linha reta */
+        p->morcego[k].vx = p->face * (6.0f + (k % 4) * 0.55f);
+        p->morcego[k].vy = ((k % 5) - 2) * 0.42f;
+        p->morcego[k].espera = k * 3;
         p->morcego[k].vida = 60;
     }
     p->mordidas = 9;            /* no maximo 9 acertos por super */
@@ -187,7 +188,12 @@ static void morcegos(Fighter *p, Fighter *o)
         if (p->morcego[k].espera) { p->morcego[k].espera--; continue; }
         p->morcego[k].vida--;
         p->morcego[k].x += p->morcego[k].vx;
-        p->morcego[k].y += p->morcego[k].vy;
+        /* ondulacao vertical em seno: cada morcego usa fase diferente */
+        {
+            float t = (float)(60 - p->morcego[k].vida);
+            float fase = t * 0.34f + (float)k * 0.82f;
+            p->morcego[k].y += p->morcego[k].vy + sinf(fase) * 2.35f;
+        }
         if (p->mordidas > 1 && !o->dodge && !o->trans &&
             p->morcego[k].x > o->x - 10 && p->morcego[k].x < o->x + W + 10 &&
             p->morcego[k].y > o->y - 8 && p->morcego[k].y < o->y + H + 8) {

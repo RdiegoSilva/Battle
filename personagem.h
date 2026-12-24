@@ -95,41 +95,33 @@ static void pa(float x, float y, float ux, float uy, int ev)
 #undef PA_Y
 }
 
-/* marreta bionica do heroi: cabo de aco com aneis, pistoes e uma cabeca listrada com nucleo de energia */
+/* marreta classica do Chapolin: cabo amarelo e cabeca vermelha canelada */
 static void marreta(float x, float y, float ux, float uy, int ev)
 {
-    float nx = -uy, ny = ux, pulso = 0.5f + 0.5f * sinf(quadro * 0.25f);
-    u64 aco = RGB(150, 160, 178), aco2 = RGB(96, 104, 122);
-    u64 cab = ev == 2 ? RGB(130, 235, 255) : RGB(255, 205, 50);
-    u64 lis = ev == 2 ? RGB(235, 250, 255) : ev ? RGB(255, 125, 55) : RGB(215, 50, 45);
-    u64 luz = ev == 2 ? RGB(255, 255, 255) : ev ? RGB(255, 235, 90) : RGB(80, 232, 255);
+    float nx = -uy, ny = ux;
+    u64 cabo = ev == 2 ? RGB(150, 225, 245) : RGB(245, 190, 35);
+    u64 vermelho = ev == 2 ? RGB(130, 220, 245) : RGB(190, 35, 38);
+    u64 sombra = ev == 2 ? RGB(65, 125, 165) : RGB(105, 20, 28);
     int k;
-#define CX(d, l) (x + ux * (d) + nx * (l))
-#define CY(d, l) (y + uy * (d) + ny * (l))
-    M(CX(-9, 0), CY(-9, 0), CX(27, 0), CY(27, 0), 4.8f, aco);                       /* cabo de aco */
-    M(CX(-6, 0), CY(-6, 0), CX(5, 0), CY(5, 0), 6.0f, cab);                         /* empunhadura */
-    M(CX(27, -4.5f), CY(27, -4.5f), CX(31, -7), CY(31, -7), 3, aco2);              /* pistoes ate a cabeca */
-    M(CX(27, 4.5f), CY(27, 4.5f), CX(31, 7), CY(31, 7), 3, aco2);
-    M(CX(34, -11.5f), CY(34, -11.5f), CX(34, 11.5f), CY(34, 11.5f), 15.5f, aco2);               /* cabeca: base de metal */
-    M(CX(34, -8.5f), CY(34, -8.5f), CX(34, 8.5f), CY(34, 8.5f), 15.5f, lis);
-    B(CX(-10, 0), CY(-10, 0), 3.8f, aco);
+#define MX(d,l) (x + ux * (d) + nx * (l))
+#define MY(d,l) (y + uy * (d) + ny * (l))
+    /* cabo simples de madeira amarela */
+    M(MX(-8,0), MY(-8,0), MX(31,0), MY(31,0), 5.0f, sombra);
+    M(MX(-8,0), MY(-8,0), MX(31,0), MY(31,0), 3.3f, cabo);
+    if (!contorno) M(MX(-5,-1), MY(-5,-1), MX(25,-1), MY(25,-1), 1.0f, RGB(255,235,125));
+    /* cabeca curta, larga e vermelha, com ranhuras como o chipote chillon */
+    M(MX(35,-12), MY(35,-12), MX(35,12), MY(35,12), 22.0f, sombra);
+    M(MX(35,-9), MY(35,-9), MX(35,9), MY(35,9), 18.0f, vermelho);
     if (!contorno) {
-        for (k = 0; k < 3; k++) M(CX(8 + k * 6, 0), CY(8 + k * 6, 0), CX(9.5f + k * 6, 0), CY(9.5f + k * 6, 0), 6.2f, aco2);   /* aneis */
-        M(CX(-6, 0), CY(-6, 0), CX(5, 0), CY(5, 0), 1.2f, aco2);
-        for (k = -1; k <= 1; k += 2) {
-            M(CX(28.5f, k * 6.6f), CY(28.5f, k * 6.6f), CX(39.5f, k * 6.6f), CY(39.5f, k * 6.6f), 2.2f, cab);          /* listras */
-            M(CX(27.5f, k * 12.0f), CY(27.5f, k * 12.0f), CX(40.5f, k * 12.0f), CY(40.5f, k * 12.0f), 3.4f, aco);      /* aneis de aco nas pontas */
-            B(CX(30.5f, k * 12.0f), CY(30.5f, k * 12.0f), 1.0f, aco2); B(CX(37.5f, k * 12.0f), CY(37.5f, k * 12.0f), 1.0f, aco2);   /* parafusos */
+        for (k=-2; k<=2; k++) {
+            float d = 35.0f + k * 6.0f;
+            M(MX(d,-8.5f), MY(d,-8.5f), MX(d,8.5f), MY(d,8.5f), 1.8f, RGB(235,85,75));
         }
-        M(CX(29, -8), CY(29, -8), CX(29, 7), CY(29, 7), 1.6f, RGB(255, 255, 255));                                     /* reflexo */
-        B(CX(34, 0), CY(34, 0), 5.2f, aco2);                                                                           /* nucleo de energia */
-        B(CX(34, 0), CY(34, 0), 3.4f + pulso * 1.2f, luz);
-        B(CX(34, 0), CY(34, 0), 1.5f, RGB(255, 255, 255));
-        circ(LX(CX(34, 0)), LY(CY(34, 0)), (7 + pulso * 2) * ps, (luz & 0x00FFFFFFull) | ((u64)(14 + (int)(pulso * 10)) << 24));   /* brilho */
-        B(CX(-10, 0), CY(-10, 0), 1.9f, luz);                                                                          /* luz no fim do cabo */
+        M(MX(35,-7), MY(35,-7), MX(35,7), MY(35,7), 1.2f, RGB(255,145,125));
+        B(MX(35,0), MY(35,0), 2.0f, RGB(125,18,25));
     }
-#undef CX
-#undef CY
+#undef MX
+#undef MY
 }
 
 typedef struct { u64 cor, esc, luz, det, calca, calca2, bota, pele, pele2, cabelo; } Roupa;
@@ -372,6 +364,16 @@ static void boneco(const Fighter *p, int i, float x, float pe, float escala)
         fo[1][0] = 36 / s; fo[1][1] = -20 / s; j[1][0] = 17; j[1][1] = -20;
         fo[0][0] = -6; fo[0][1] = 0; j[0][0] = -1; j[0][1] = -9;
     }
+    if (tipo == HEROI && p->ground && !andando) {
+        /* Chapolin fica ereto, com os pes proximos, sem guarda de lutador. */
+        fo[0][0] = -4; fo[1][0] = 4;
+        fo[0][1] = 0;  fo[1][1] = 0;
+        j[0][0] = -3;  j[1][0] = 3;
+        j[0][1] = -10; j[1][1] = -10;
+    } else if (tipo == HEROI && andando) {
+        fo[0][0] *= 0.62f; fo[1][0] *= 0.62f;
+        j[0][0] *= 0.72f;  j[1][0] *= 0.72f;
+    }
 
     if (mergulho) {
         if (tipo == LUTADOR) {                            /* voadora para baixo */
@@ -465,8 +467,14 @@ static void boneco(const Fighter *p, int i, float x, float pe, float escala)
                                   ux = 0.15f; uy = -0.99f; }
     }
 
-    if (mec) {                                            /* onde vai a marreta */
-        ux = -0.5f; uy = -0.87f;                          /* apoiada no ombro */
+    if (mec) {                                            /* Chapolin: postura tranquila, marreta classica */
+        ux = -0.52f; uy = -0.85f;                         /* marreta apoiada ao lado do ombro */
+        if (!p->atk && !p->defendendo && !agarrando && !poder && !dor) {
+            cot[0][0] = -10; cot[0][1] = oy_ + 8;
+            mao[0][0] = -5;  mao[0][1] = oy_ + 15;        /* mao esquerda na cintura */
+            cot[1][0] = 10;  cot[1][1] = oy_ + 8;
+            mao[1][0] = 16;  mao[1][1] = oy_ + 10;        /* segura o cabo sem punhos erguidos */
+        }
         if (golpe_chave) {
             if (ativo) { mao[1][0] = p->up ? 8 : 20; mao[1][1] = p->up ? oy_ - 14 : oy_ + 3;
                          cot[1][0] = 11; cot[1][1] = oy_ + 5; ux = p->up ? 0 : 1; uy = p->up ? -1 : 0; }
@@ -476,7 +484,10 @@ static void boneco(const Fighter *p, int i, float x, float pe, float escala)
         if (p->soando) { mao[1][0] = 17; mao[1][1] = oy_ - 6; cot[1][0] = 10; cot[1][1] = oy_ + 5; }
     }
 
-    for (k = 0; k < 2; k++) { j[k][1] *= 1.4f; fo[k][1] *= 1.25f; }   /* pernas longas */
+    for (k = 0; k < 2; k++) {
+        if (tipo == HEROI) { j[k][1] *= 1.08f; fo[k][1] *= 1.05f; } /* pernas mais curtas */
+        else { j[k][1] *= 1.4f; fo[k][1] *= 1.25f; }               /* proporcao dos demais */
+    }
 
     if (avanco)                                           /* rastro fantasma do dash */
         for (k = 4; k > 0; k--) {
@@ -549,10 +560,18 @@ static void boneco(const Fighter *p, int i, float x, float pe, float escala)
             }
         }
         /* tronco */
-        Q(inc - 10, oy_ - 1, inc + 10, oy_ - 1, inc * .5f + 5.5f, oy_ + 10,
-          inc * .5f - 5.5f, oy_ + 10, o.cor);                /* peito */
-        Q(inc * .5f - 5.5f, oy_ + 10, inc * .5f + 5.5f, oy_ + 10, 7, qy + 2, -7, qy + 2, o.cor);
-        M(inc - 6, oy_, inc + 6, oy_, 6, o.cor);
+        if (tipo == HEROI) {
+            /* silhueta baixa e arredondada do uniforme classico, nao de fisiculturista */
+            Q(inc - 8.5f, oy_ - 1, inc + 8.5f, oy_ - 1, inc * .5f + 6.5f, oy_ + 11,
+              inc * .5f - 6.5f, oy_ + 11, o.cor);
+            Q(inc * .5f - 6.5f, oy_ + 11, inc * .5f + 6.5f, oy_ + 11, 8, qy + 2, -8, qy + 2, o.cor);
+            M(inc - 5, oy_, inc + 5, oy_, 6.5f, o.cor);
+        } else {
+            Q(inc - 10, oy_ - 1, inc + 10, oy_ - 1, inc * .5f + 5.5f, oy_ + 10,
+              inc * .5f - 5.5f, oy_ + 10, o.cor);          /* peito */
+            Q(inc * .5f - 5.5f, oy_ + 10, inc * .5f + 5.5f, oy_ + 10, 7, qy + 2, -7, qy + 2, o.cor);
+            M(inc - 6, oy_, inc + 6, oy_, 6, o.cor);
+        }
         M2(inc + 1, oy_ - 1, inc * 1.2f + 1, cy + 4, 6, 5, o.pele2);    /* pescoco */
         if (tipo == HEROI) {                              /* gola alta: cobre o pescoco ate o queixo */
             M(inc + 0.5f, oy_ - 1, inc * 1.2f + 1.5f, cy + 7, 10.5f, o.cor);
@@ -625,7 +644,7 @@ static void boneco(const Fighter *p, int i, float x, float pe, float escala)
         }
         {                                                 /* cabeca menor, proporcional */
             float ax = px0, ay = py0, as = ps;
-            px0 = LX(inc * 1.2f + 1); py0 = LY(cy); ps = as * 0.74f;
+            px0 = LX(inc * 1.2f + 1); py0 = LY(cy); ps = as * (tipo == HEROI ? 0.82f : 0.74f);
             cabeca(tipo, &o, 0, 0, ev, dor);
             px0 = ax; py0 = ay; ps = as;
         }

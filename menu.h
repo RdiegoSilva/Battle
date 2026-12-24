@@ -114,7 +114,7 @@ static void exibir(float x, float pe, int i, float escala)   /* boneco parado no
 #define QX(k) (171 + (k) * 76)
 static void seletor(void)
 {
-    static const char *nome[NKIT] = { "LUTADOR", "COWBOY", "COVEIRO", "CHAPOLIN" };
+    static const char *nome[NKIT] = { "LUTADOR", "COWBOY", "VAMPIRO", "CHAPOLIN" };
     u64 branco = RGB(255, 255, 255), ouro = RGB(255, 205, 50);
     u64 lado[2] = { RGB(240, 75, 60), RGB(60, 140, 255) };
     int i, k;
@@ -151,7 +151,7 @@ static void seletor(void)
         escrito(!i ? "JOGADOR 1" : jogadores == 1 ? "CPU" : "JOGADOR 2", x + 70, 296, 3,
                 linha_sel == i ? ouro : branco);
         escrito(kit[i] == LUTADOR ? "ENERGIA" : kit[i] == COWBOY ? "PISTOLEIRO" :
-                kit[i] == COVEIRO ? "MORCEGOS" : "CHAPOLIN", x + 70, 310, 2, ouro);
+                kit[i] == COVEIRO ? "CHUVA DE MORCEGOS" : "CHAPOLIN", x + 70, 310, 2, ouro);
     }
 }
 /* miniaturas das fases */

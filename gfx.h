@@ -273,9 +273,15 @@ static void desenhar(void)
                     circ(bx, by, r * 0.55f, RGB(255, 255, 235));
                 }
             }
-        for (k = 0; k < 18; k++)                        /* morcegos */
-            if (f[i].morcego[k].vida && !f[i].morcego[k].espera)
-                morcego(f[i].morcego[k].x, f[i].morcego[k].y, quadro * 0.6f + k, i);
+        for (k = 0; k < 18; k++) {                      /* revoada ondulante do Vampiro */
+            if (f[i].morcego[k].vida && !f[i].morcego[k].espera) {
+                float mx = f[i].morcego[k].x, my = f[i].morcego[k].y;
+                /* brilho roxo discreto e rastro curto para dar sensacao de movimento */
+                circ(mx - f[i].morcego[k].vx * 1.4f, my, 7, RGBA(150, 65, 220, 32));
+                circ(mx, my, 5, RGBA(190, 100, 255, 45));
+                morcego(mx, my, quadro * 0.6f + k, i);
+            }
+        }
         if (f[i].soando && f[i].soando <= 16) {         /* ondas do megafone */
             float x = f[i].x + W / 2 + f[i].face * 30, y = f[i].y + 14;
             for (k = 0; k < 3; k++) {
