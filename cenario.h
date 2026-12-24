@@ -150,9 +150,20 @@ static void faroeste(void)
               356 + sinf(a + 2.3f) * r, 1.5f, i & 1 ? RGB(130, 90, 40) : RGB(180, 135, 65));
     }
 }
+/* face de cima da plataforma, indo para o fundo em direcao ao centro da camera */
+static void piso3d(float x1, float x2, float y, u64 perto, u64 borda)
+{
+    float a = x1 + (camx - x1) * 0.06f, b = x2 + (camx - x2) * 0.06f, f = y - 11;
+    tri(x1, y, x2, y, a, f, perto);
+    tri(x2, y, a, f, b, f, perto);
+    linha(a, f, b, f, 1.5f, borda);
+    linha(x1, y, a, f, 1.5f, borda);
+    linha(x2, y, b, f, 1.5f, borda);
+}
 static void andar(float x1, float x2, float y)
 {
     float x;
+    piso3d(x1, x2, y, RGB(150, 98, 55), RGB(95, 60, 38));
     rect(x1, y - 1, x2 - x1, 16, RGB(35, 20, 25));
     grad(x1, y, x2 - x1, 12, RGB(190, 130, 70), RGB(130, 82, 45));
     rect(x1, y, x2 - x1, 3, RGB(240, 190, 115));
@@ -269,6 +280,7 @@ static void cemiterio(void)
 static void laje(float x1, float x2, float y)                     /* plataforma de pedra */
 {
     float x;
+    piso3d(x1, x2, y, RGB(88, 92, 112), RGB(48, 46, 66));
     rect(x1 - 2, y - 2, x2 - x1 + 4, 18, RGB(20, 16, 30));
     grad(x1, y, x2 - x1, 14, RGB(125, 128, 148), RGB(62, 60, 82));
     rect(x1, y, x2 - x1, 3, RGB(105, 150, 100));
@@ -319,6 +331,7 @@ static void ilha(float x1, float x2, float y, float h)
 {
     float w = x2 - x1, x;
     int i, k_cipo, n = (int)(w / 45);
+    piso3d(x1 - 3, x2 + 3, y, RGB(92, 160, 66), RGB(55, 108, 55));
     /* corpo macico da rocha, atras das pontas */
     tri(x1, y + 8, x2, y + 8, x1 + w * .7f, y + 8 + h * .55f, RGB(96, 66, 66));
     tri(x1, y + 8, x1 + w * .7f, y + 8 + h * .55f, x1 + w * .28f, y + 8 + h * .55f, RGB(108, 74, 70));

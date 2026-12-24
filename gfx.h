@@ -78,11 +78,18 @@ static void circ(float x, float y, float r, u64 c)
     float px = r, py = 0;
     if (girando) girar(&x, &y);
     for (i = step; i <= 24; i += step) {
-        int q = i & 23;
+        int q = i % 24;                 /* i & 23 deixava uma fatia faltando */
         float nx = ux[q] * r, ny = uy[q] * r;
         tri(x, y, x + px, y + py, x + nx, y + ny, c);
         px = nx; py = ny;
     }
+}
+static void elipse(float x, float y, float rx, float ry, u64 c)   /* circulo deitado no piso */
+{
+    static const float u[17] = {1,.924f,.707f,.383f,0,-.383f,-.707f,-.924f,-1,-.924f,-.707f,-.383f,0,.383f,.707f,.924f,1};
+    int i;
+    for (i = 0; i < 16; i++)
+        tri(x, y, x + u[i] * rx, y + u[(i + 12) % 16] * ry, x + u[i + 1] * rx, y + u[(i + 13) % 16] * ry, c);
 }
 static void linha(float ax, float ay, float bx, float by, float e, u64 c)
 {
@@ -293,8 +300,9 @@ static void lutador(Fighter *p, int i)
                 plat[fase][k][2] < chao) chao = plat[fase][k][2];
         if (chao < 1000) {
             float m = fmaxf(1.0f - (chao - pe) / 220.0f, 0.3f);
-            circ(x - 7 * m, chao, 6 * m, RGBA(0, 0, 0, 35)); circ(x + 7 * m, chao, 6 * m, RGBA(0, 0, 0, 35));
-            rect(x - 15 * m, chao - 2, 30 * m, 4, RGBA(0, 0, 0, 65));
+            float larg = kit[i] == LOBO && p->evo ? 1.9f : 1.0f;   /* lobo de quatro e comprido */
+            elipse(x, chao, 24 * m * larg, 7 * m, RGBA(0, 0, 0, 30));
+            elipse(x, chao, 17 * m * larg, 4.5f * m, RGBA(0, 0, 0, 55));
         }
     }
     if ((p->dodge & 4) && !p->trans) return;            /* pisca ao esquivar */

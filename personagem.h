@@ -8,9 +8,15 @@ static int contorno;
 static float LX(float x) { return px0 + x * pd * ps; }
 static float LY(float y) { return py0 + y * ps; }
 
+static int sombra = 0;                 /* desenhando o clone do ninja */
 static void B(float x, float y, float r, u64 c)
 {
     circ(LX(x), LY(y), r * ps + (contorno ? BORDA : 0), contorno ? TINTA : c);
+    if (!contorno && r >= 4 && !sombra) {      /* volume 3D: sombra embaixo, brilho no alto */
+        circ(LX(x - 1), LY(y + r * .30f), r * .62f * ps, RGBA(10, 0, 30, 30));
+        circ(LX(x + r * .28f), LY(y - r * .34f), r * .42f * ps, RGBA(255, 245, 225, 30));
+        circ(LX(x + r * .34f), LY(y - r * .42f), r * .18f * ps, RGBA(255, 250, 235, 45));
+    }
 }
 static void M(float ax, float ay, float bx, float by, float e, u64 c)
 {
@@ -131,7 +137,6 @@ static void marreta(float x, float y, float ux, float uy, int ev)
 
 typedef struct { u64 cor, esc, luz, det, calca, calca2, bota, pele, pele2, cabelo; } Roupa;
 
-static int sombra = 0;                 /* desenhando o clone do ninja */
 static Roupa roupa(int tipo, int i, int ev)
 {
     static const u8 base[2][3] = { {215, 55, 50}, {45, 105, 220} };
@@ -216,6 +221,41 @@ static void tema(int tipo, int ev, int *r, int *g, int *b)
     *r = T4[tipo][ev][0]; *g = T4[tipo][ev][1]; *b = T4[tipo][ev][2];
 }
 
+/* cabeca de lobo (formas 2 e 3): centro do cranio em (x,y); boca = quanto abre */
+static void cabeca_lobo(const Roupa *o, float x, float y, int ev, int dor, float boca)
+{
+    u64 dente = RGB(248, 244, 225);
+    u64 olho = ev == 2 ? RGB(255, 40, 25) : RGB(255, 205, 40);
+    T(x - 8, y - 3, x - 1, y - 8, x - 9, y - 20, o->esc);            /* orelha de tras */
+    M2(x + 3, y + 4, x + 15, y + 6 + boca, 7, 3.5f, o->pele2);       /* mandibula */
+    if (boca > 1.5f && !contorno) {
+        T(x + 4, y + 3, x + 16, y + 3, x + 14, y + 5 + boca, RGB(120, 20, 30));
+        T(x + 12, y + 6 + boca, x + 14, y + 6 + boca, x + 13, y + 2 + boca, dente);
+    }
+    B(x, y, 9, o->pele);
+    T(x - 7, y - 1, x + 2, y + 6, x - 13, y + 10, o->pele);          /* costeleta */
+    T(x - 8, y - 4, x - 2, y + 2, x - 16, y + 2, o->pele);
+    M2(x + 3, y, x + 17, y + 2, 10, 5.5f, o->pele);                  /* focinho */
+    T(x - 5, y - 6, x + 3, y - 8, x - 1, y - 23, o->cor);            /* orelha da frente */
+    if (!contorno) {
+        T(x - 3, y - 8, x + 1, y - 9, x - 1, y - 18, o->pele2);      /* dentro da orelha */
+        M(x + 4, y - 3, x + 16, y, 1.6f, o->luz);                    /* brilho do focinho */
+        T(x + 8, y + 4, x + 10.5f, y + 4, x + 9.5f, y + 9, dente);   /* presas */
+        T(x + 13, y + 4, x + 15, y + 4, x + 14.5f, y + 8, dente);
+    }
+    B(x + 18, y + 1, 2.6f, TINTA);                                   /* nariz */
+    if (contorno) return;
+    if (dor) {
+        M(x + 1, y - 4, x + 6, y - 1, 1.5f, TINTA);
+        M(x + 1, y, x + 6, y - 3, 1.5f, TINTA);
+    } else {
+        circ(LX(x + 4), LY(y - 2), 4.5f * ps, RGBA(255, ev == 2 ? 40 : 190, 20, 40));
+        T(x + 1, y - 3.5f, x + 8, y - 1, x + 3, y + .5f, olho);
+        B(x + 4.5f, y - 1.5f, .8f, TINTA);
+        M(x, y - 5.5f, x + 9, y - 2, 2.2f, TINTA);                   /* sobrancelha feroz */
+    }
+}
+
 /* cabeca com centro em (x,y); dor = levando golpe */
 static void cabeca(int tipo, const Roupa *o, float x, float y, int ev, int dor)
 {
@@ -234,6 +274,7 @@ static void cabeca(int tipo, const Roupa *o, float x, float y, int ev, int dor)
         T(x - 4, y - 7, x - 9, y + 2, x - 18, y + 7 + v, o->cabelo);
         T(x - 6, y - 8, x - 10, y - 1, x - 20, y - 1 - v, o->cabelo);
     }
+    if (tipo == LOBO && ev) { cabeca_lobo(o, x - 2, y + 2, ev, dor, 2); return; }
     B(x, y, 10, o->pele);
     if (!contorno) {
         B(x - 3, y + 1, 2.6f, o->pele2);                  /* orelha */
@@ -257,20 +298,11 @@ static void cabeca(int tipo, const Roupa *o, float x, float y, int ev, int dor)
             M(x - 5, y - 22, x - 4, y - 17, 1.5f, RGB(120, 110, 145));
         }
     } else if (tipo == LOBO) {
-        if (!ev) {                                        /* humano: cabelo desgrenhado */
+        if (!ev) {                                        /* humano: cabelo, costeleta e barba */
+            T(x - 7, y - 3, x - 1, y + 9, x - 13, y + 7, o->cabelo);
+            T(x - 3, y + 6, x + 7, y + 7, x + 2, y + 13, o->cabelo);
             for (k = 0; k < 4; k++)
                 T(x - 11 + k * 5, y - 5, x - 3 + k * 5, y - 7, x - 12 + k * 5, y - 16, o->cabelo);
-        } else {                                          /* lobo: orelhas e focinho */
-            T(x - 10, y - 4, x - 2, y - 9, x - 11, y - 21, o->cabelo);
-            T(x, y - 9, x + 7, y - 5, x + 4, y - 22, o->cabelo);
-            T(x - 6, y + 1, x - 17, y + 9, x - 2, y + 9, o->cabelo);
-            Q(x + 4, y - 1, x + 18, y + 2, x + 17, y + 6, x + 4, y + 9, o->pele);
-            B(x + 18, y + 3, 2.4f, TINTA);
-            if (!contorno) {
-                T(x + 9, y + 6, x + 11, y + 6, x + 10, y + 10, RGB(245, 245, 235));
-                T(x + 14, y + 6, x + 16, y + 6, x + 15, y + 9, RGB(245, 245, 235));
-                if (ev == 2) B(x + 4, y - 2, 3, RGB(255, 40, 30));
-            }
         }
     } else if (tipo == BRUXA) {                           /* cabelo e chapeu pontudo */
         u64 pano = RGB(40, 24, 58);
@@ -345,6 +377,112 @@ static void cabeca(int tipo, const Roupa *o, float x, float y, int ev, int dor)
         M(x + 4, y + 5.8f, x + 7.5f, y + 5.2f, 1.2f, TINTA);   /* boca */
     }
     B(x + 9.5f, y + 2.5f, 1.8f, o->pele);                 /* nariz */
+}
+
+/* pata em tres partes: ombro/quadril, duas juntas e a pata com garras */
+static void pata(const Roupa *o, float qx, float qy, float ax, float ay, float bx, float by,
+                 float fx, float fy, int traseira, int perto)
+{
+    u64 c = perto ? o->cor : o->esc;
+    int k;
+    M2(qx, qy, ax, ay, traseira ? 14 : 11, traseira ? 8 : 7, c);
+    M2(ax, ay, bx, by, traseira ? 8 : 7, 4.8f, c);
+    M2(bx, by, fx, fy - 3, 4.8f, 5, c);
+    M2(fx - 1, fy - 2.5f, fx + 5, fy - 2.5f, 6.5f, 5, c);
+    for (k = 0; k < 3; k++)
+        T(fx + 4, fy - 5 + k * 1.8f, fx + 4, fy - 3 + k * 1.8f, fx + 10, fy - 3 + k * 2.1f,
+          RGB(240, 232, 205));
+}
+
+/* lobisomem de quatro: formas 2 e 3 */
+static void lobo_quatro(const Fighter *p, const Roupa *o, int ev)
+{
+    int dor = p->stun > 0 || p->preso, k;
+    int correndo = p->ground && fabsf(p->vx) > 1, uivo = p->uivo > 0 || p->trans > 0;
+    int bote = p->dash > 0, mergulho = p->atk && p->baixo;
+    int golpe = p->atk && !p->arma && !p->baixo && p->atk <= (p->strong ? 10 : 8);
+    int arma_golpe = p->atk && !golpe && !bote && !mergulho && !p->arma;
+    int baixa = p->defendendo || arma_golpe || (bote && p->dash > p->duracao);
+    float t = quadro * 0.34f, resp = p->morte ? 0 : sinf(quadro * 0.08f);
+    float sobe = correndo ? -fabsf(sinf(t)) * 4 : resp * .8f;
+    float hy = -27 + sobe + (baixa ? 3 : 0), sy = -29 + sobe + (baixa ? 8 : 0);  /* quadril e ombro */
+    float hx = -17, sx = 11;
+    float cx = 28, cy = -38 + sobe + (baixa ? 11 : 0), boca = 1 + (resp > 0 ? resp : 0);
+    float pf[4][2], rabo = sinf(quadro * 0.14f) * 4;    /* patas: 0,1 traseiras; 2,3 dianteiras */
+
+    if (p->atk || bote) boca = 5;
+    if (dor) { cx = 22; cy = -40; boca = 4; }
+    if (uivo) { cx = 22; cy = -52 + resp; boca = 7; }
+
+    for (k = 0; k < 4; k++) {
+        int frente = k >= 2, perto = k & 1;
+        float base = frente ? 15 : -18, a = t + (frente ? 2.6f : 0) + perto * .6f;
+        pf[k][0] = base + (perto ? 5 : -5);
+        pf[k][1] = 0;
+        if (correndo) {
+            pf[k][0] = base + sinf(a) * 12;
+            pf[k][1] = cosf(a) > 0 ? -cosf(a) * 9 : 0;
+        }
+        if (!p->ground || bote) {                       /* esticado no salto */
+            pf[k][0] = frente ? 30 + perto * 5 : -34 + perto * 5;
+            pf[k][1] = frente ? -17 + perto * 4 : -9 - perto * 3;
+        }
+        if (mergulho && frente) { pf[k][0] = 20 + perto * 6; pf[k][1] = 3; }
+    }
+    if (golpe) {                                        /* patada */
+        pf[3][0] = p->up ? 20 : p->strong ? 36 : 31;
+        pf[3][1] = p->up ? -55 : p->strong ? -24 : -19;
+    }
+    if (arma_golpe) { pf[3][0] = 14; pf[3][1] = -30; }  /* prepara */
+
+    for (k = 0; k < 3; k += 2) {                        /* patas do lado de la */
+        float qx = k ? sx - 3 : hx + 3, qy = k ? sy : hy, fx = pf[k][0], fy = pf[k][1];
+        if (k) pata(o, qx, qy, (qx + fx) / 2 - 6, (qy + fy) / 2, fx - 2, fy - 8, fx, fy, 0, 0);
+        else pata(o, qx, qy, (qx + fx) / 2 + 9, (qy + fy) / 2 - 1, fx - 6, (qy + fy * 3) / 4 + 1, fx, fy, 1, 0);
+    }
+    /* rabo peludo */
+    M2(hx - 6, hy - 4, hx - 17, hy - 9 + rabo * .5f, 8, 12, o->cor);
+    M2(hx - 17, hy - 9 + rabo * .5f, hx - 29, hy - 7 + rabo, 12, 7, o->cor);
+    T(hx - 27, hy - 11 + rabo, hx - 28, hy - 3 + rabo, hx - 40, hy - 4 + rabo * 1.4f, o->cor);
+    /* corpo: garupa, barriga fina e peito largo */
+    M2(hx, hy, -2, (hy + sy) / 2 - 1, 22, 17, o->cor);
+    M2(-2, (hy + sy) / 2 - 1, sx, sy, 17, 27, o->cor);
+    B(sx, sy, 13.5f, o->cor);
+    M2(sx + 2, sy - 3, cx - 3, cy + 2, 19, 12, o->cor);              /* pescoco */
+    for (k = 0; k < 9; k++) {                                        /* crina eriçada */
+        float q = k / 8.0f;
+        float bx = hx - 4 + (cx - 7 - hx) * q;
+        float by = q < .72f ? hy - 9 + (sy - 12 - hy + 9) * (q / .72f)
+                            : sy - 12 + (cy - 6 - sy + 12) * ((q - .72f) / .28f);
+        float alt = 4 + q * 6 + (ev == 2 ? 3 : 0) + (k & 1) * 2;
+        T(bx - 4, by + 3, bx + 4, by + 2, bx - 6, by - alt, o->cor);
+    }
+    for (k = 0; k < 4; k++) {                                        /* tufos do peito */
+        float bx = sx + 6 - k * 3.5f, by = sy + 6 + k * 2;
+        T(bx - 4, by, bx + 5, by - 3, bx - 3, by + 9, o->cor);
+    }
+    if (!contorno) {
+        M2(sx + 9, sy + 1, sx - 2, sy + 9, 8, 4, o->esc);            /* sombra do peito */
+        M(hx - 2, hy - 8, -3, (hy + sy) / 2 - 6, 2, o->luz);         /* luz do lombo */
+        M(-3, (hy + sy) / 2 - 6, sx + 3, sy - 10, 2, o->luz);
+        for (k = 0; k < 3; k++)                                      /* riscos de pelo */
+            M(-12 + k * 7, hy - 1 + k, -16 + k * 7, hy + 5 + k, 1.2f, o->esc);
+        if (p->morte || (p->hp > 0 && p->hp < 45)) {
+            M(sx - 2, sy - 2, sx + 5, sy + 6, 1.6f, RGB(150, 8, 14));
+            M(sx + 2, sy - 4, sx + 8, sy + 2, 1.4f, RGB(150, 8, 14));
+        }
+    }
+    cabeca_lobo(o, cx, cy, ev, dor, boca);
+    for (k = 1; k < 4; k += 2) {                        /* patas do lado de ca */
+        float qx = k > 1 ? sx : hx, qy = k > 1 ? sy : hy, fx = pf[k][0], fy = pf[k][1];
+        if (k > 1) pata(o, qx, qy + 1, (qx + fx) / 2 - 6, (qy + fy) / 2 + 1, fx - 2, fy - 8, fx, fy, 0, 1);
+        else pata(o, qx, qy + 1, (qx + fx) / 2 + 9, (qy + fy) / 2, fx - 6, (qy + fy * 3) / 4 + 1, fx, fy, 1, 1);
+    }
+    if (golpe && !contorno)                             /* riscos da garra */
+        for (k = -1; k <= 1; k++) {
+            float ax = pf[3][0] + 8, ay = pf[3][1] + k * 6;
+            T(ax - 12, ay - 12, ax + 9, ay, ax - 8, ay - 8, RGBA(255, 250, 225, 90));
+        }
 }
 
 static void perna(const Roupa *o, int tipo, float qx, float qy, float jx, float jy,
@@ -605,6 +743,12 @@ static void boneco(const Fighter *p, int i, float x, float pe, float escala)
                 circ(ex, ey, 6, RGBA(ar, ag, ab, 55)); circ(ex, ey, 2.5f, RGB(255, 255, 255));
             }
         }
+    }
+
+    if (tipo == LOBO && ev) {                             /* formas 2 e 3: de quatro */
+        for (contorno = 1; contorno >= 0; contorno--) lobo_quatro(p, &o, ev);
+        contorno = 0;
+        return;
     }
 
     for (contorno = 1; contorno >= 0; contorno--) {
