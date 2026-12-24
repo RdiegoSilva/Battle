@@ -143,16 +143,20 @@ static int pensar(int eu)
 
     if (kit[eu] == NINJA && pronto && !protegido) {
         if (p->evo == 2 && p->super >= 100) b |= PAD_R2;
-        else if (p->evo && adx > 90 && adx < 300 && sorte(90) == 0) b |= PAD_CIRCLE;
+        else if (p->evo && adx > 90 && adx < 300 && sorte(90) == 0) b |= PAD_UP | PAD_CIRCLE;
     }
+
+    if ((kit[eu] == LOBO || kit[eu] == BRUXA) && p->evo == 2 && p->super >= 100 && pronto &&
+        !protegido && (kit[eu] == BRUXA || adx < 200)) b |= PAD_R2;
+    if (kit[eu] == BRUXA && p->evo && !p->ground && p->vy > 3) b |= PAD_TRIANGLE;
 
     /* atira quando esta alinhada; a 12 so de perto */
     if (a->tiro) a->tiro--;
-    float longe_max = kit[eu] == COVEIRO ? 170 : p->evo == 2 ? 230 : 420;
+    float longe_max = kit[eu] == COVEIRO || kit[eu] == LOBO ? 170 : kit[eu] == BRUXA ? 240 : p->evo == 2 ? 230 : 420;
     float destino = p->x + (dx >= 0 ? 190 : -190);       /* onde o dash termina */
     if (kit[eu] != HEROI && pronto && !a->tiro && !protegido && adx > (kit[eu] == COVEIRO ? 50 : 90) && adx < longe_max &&
         fabsf(dy) < 26 && !a->saltar &&
-        (kit[eu] != COVEIRO || fase != 0 || (destino > 225 && destino < 1050))) {
+        ((kit[eu] != COVEIRO && kit[eu] != LOBO) || fase != 0 || (destino > 225 && destino < 1050))) {
         b = (b & ~(PAD_LEFT | PAD_RIGHT)) | dir | PAD_SQUARE;
         a->tiro = 140 + sorte(110);
     }

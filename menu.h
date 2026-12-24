@@ -118,24 +118,24 @@ static void cabecalho(const char *t, const char *rodape)
 /* quatro cartoes em cima, os dois escolhidos embaixo */
 static void seletor(void)
 {
-    static const char *nome[NKIT] = { "LUTADOR", "COWBOY", "VAMPIRO", "CHAPOLIN", "NINJA" };
-    static const char *classe[NKIT] = { "ENERGIA", "PISTOLEIRO", "CHUVA DE MORCEGOS", "MARRETA BIONICA", "SHURIKEN" };
+    static const char *nome[NKIT] = { "LUTADOR", "COWBOY", "VAMPIRO", "CHAPOLIN", "NINJA", "LOBISOMEM", "BRUXA" };
+    static const char *classe[NKIT] = { "ENERGIA", "PISTOLEIRO", "CHUVA DE MORCEGOS", "MARRETA BIONICA", "SHURIKEN", "BOTE SELVAGEM", "POCOES" };
     u64 branco = RGB(255, 255, 255), ouro = RGB(255, 205, 50);
     u64 cor[2] = { RGB(240, 75, 60), RGB(60, 140, 255) };
     int i, k;
     for (k = 0; k < NKIT; k++) {
-        float x = 34 + k * 116, y = 86;
+        float x = 14 + k * 88, y = 86;
         int dono = kit[0] == k ? 0 : kit[1] == k ? 1 : -1;
-        caixa(x, y, 104, 112);
-        retrato(x + 52, y + 54, 1.7f, k, dono < 0 ? 0 : dono, 0);
-        rect(x, y + 92, 104, 20, TINTA);
-        escrito(nome[k], x + 52, y + 95, 2, dono >= 0 ? ouro : branco);
-        moldura(x, y, 104, 112, 2, RGB(160, 140, 190));
+        caixa(x, y, 82, 112);
+        retrato(x + 41, y + 54, 1.5f, k, dono < 0 ? 0 : dono, 0);
+        rect(x, y + 92, 82, 20, TINTA);
+        escrito(nome[k], x + 41, y + 96, 1.4f, dono >= 0 ? ouro : branco);
+        moldura(x, y, 82, 112, 2, RGB(160, 140, 190));
     }
     for (i = 0; i < 2; i++) {                    /* cursores e etiquetas */
-        float x = 34 + kit[i] * 116, d = i && kit[0] == kit[1] ? 7 : 4;
-        float tx = x + (i ? 82 : 22);
-        moldura(x - d, 86 - d, 104 + 2 * d, 112 + 2 * d, 3,
+        float x = 14 + kit[i] * 88, d = i && kit[0] == kit[1] ? 7 : 4;
+        float tx = x + (i ? 60 : 22);
+        moldura(x - d, 86 - d, 82 + 2 * d, 112 + 2 * d, 3,
                 linha_sel == i && (quadro & 16) ? branco : cor[i]);
         rect(tx - 22, 65, 44, 18, cor[i]);
         escrito(!i ? "P1" : jogadores == 1 ? "CPU" : "P2", tx, 67, 2, branco);

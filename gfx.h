@@ -201,6 +201,10 @@ static void lutador(Fighter *p, int i)
         sombra = 0;
     }
     if (p->evo == 2) aura3(i, x, pe, 0);
+    if (kit[i] == BRUXA && p->evo && !p->ground && !p->morte) {      /* vassoura */
+        linha(x - 26 * p->face, pe - 12, x + 28 * p->face, pe - 20, 4, RGB(140, 90, 45));
+        tri(x - 22 * p->face, pe - 13, x - 46 * p->face, pe - 20, x - 46 * p->face, pe - 2, RGB(215, 170, 70));
+    }
     boneco(p, i, x, pe, 1.0f);
     if (p->evo == 2) aura3(i, x, pe, 1);
     if (p->trans && p->trans <= TRANS / 2 && p->evo == 2) {     /* explosao ao virar forma 3 */
@@ -286,13 +290,16 @@ static void painel(Fighter *p, int i)
               p->barra >= 100 && (quadro & 8) ? RGB(255, 255, 255) : RGB(255, 200, 40));
     ic_escudo(x + 73, 400, RGB(110, 200, 255));
     barra_hud(x + 86, 397, 98, 7, p->guarda / 100.0f, RGB(90, 180, 255));
-    if (kit[i] == COVEIRO || kit[i] == HEROI || kit[i] == NINJA) {   /* super */
+    if (kit[i] == COVEIRO || kit[i] == HEROI || kit[i] == NINJA ||
+        kit[i] == LOBO || kit[i] == BRUXA) {             /* super */
         ic_estrela(x + 73, 418, RGB(200, 130, 255));
         barra_hud(x + 86, 415, 98, 7, p->super / 100.0f, RGB(185, 100, 255));
         if (p->evo == 2 && p->super >= 100 && (quadro & 16) && humano)  /* so na forma 3 */
             {
             if (kit[i] == COVEIRO) texto("R2 SUPER", x + 68, 325, 3, RGB(215, 160, 255));
             else if (kit[i] == NINJA) texto("R2 CORTES", x + 68, 325, 3, RGB(215, 160, 255));
+            else if (kit[i] == LOBO) texto("R2 UIVO", x + 68, 325, 3, RGB(215, 160, 255));
+            else if (kit[i] == BRUXA) texto("R2 CAVEIRAS", x + 40, 325, 3, RGB(215, 160, 255));
             else texto("R2 CORNETA PARALISADORA", x, 328, 1.8f, RGB(215, 160, 255));
         }
     }
@@ -363,6 +370,8 @@ static void evolucao(int i)
         escrito_mundo(nivel == 2 ? "FORMA 3" : "FORMA 2", x, pe - 98, 3, RGB(r, g, b));
         escrito_mundo(kit[i] == COWBOY ? (nivel == 2 ? "CALIBRE 12" : "RAJADA DE 3")
                       : kit[i] == COVEIRO ? (nivel == 2 ? "MAIS MORCEGOS" : "DASH RAPIDO")
+                      : kit[i] == LOBO ? (nivel == 2 ? "FERA ALFA" : "VIROU LOBO")
+                      : kit[i] == BRUXA ? (nivel == 2 ? "DUAS POCOES" : "VASSOURA")
                       : kit[i] == NINJA ? (nivel == 2 ? "CLONE SOMBRA" : "TELEPORTE")
                       : kit[i] == HEROI ? (nivel == 2 ? "MARRETA MESTRA" : "MAIS ALCANCE")
                                       : (nivel == 2 ? "SUPER PODER" : "BOLA TELEGUIADA"), x, pe - 80, 2,
@@ -438,6 +447,31 @@ static void desenhar(void)
                 morcego(mx, my, quadro * 0.6f + k, i);
             }
         }
+        for (k = 0; k < 2; k++) {                       /* pocoes e pocas */
+            if (f[i].poca[k].vida) {
+                float px = f[i].poca[k].x, py = f[i].poca[k].y;
+                rect(px - 32, py - 4, 64, 5, RGBA(90, 230, 70, 95));
+                for (int j = 0; j < 4; j++)
+                    circ(px - 24 + j * 16, py - 4 - (quadro + j * 11) % 18, 3, RGBA(140, 255, 110, 70));
+            }
+            if (f[i].pocao[k].vida) {
+                float px = f[i].pocao[k].x, py = f[i].pocao[k].y;
+                circ(px, py, 9, RGBA(120, 255, 90, 50)); circ(px, py, 6, RGB(100, 220, 70));
+                rect(px - 2, py - 11, 4, 6, RGB(215, 225, 235));
+            }
+        }
+        for (k = 0; k < 8; k++)
+            if (f[i].cav[k].vida) {
+                circ(f[i].cav[k].x, f[i].cav[k].y - 12, 8, RGBA(190, 90, 255, 55));
+                caveira(f[i].cav[k].x, f[i].cav[k].y, 10);
+            }
+        if (f[i].uivo)                                  /* ondas do uivo */
+            for (k = 0; k < 24; k++) {
+                float an = k * 0.2618f, r = (30 - f[i].uivo) * 7;
+                float cx = f[i].x + W / 2, cy = f[i].y + 10;
+                linha(cx + cosf(an) * r, cy + sinf(an) * r, cx + cosf(an + .26f) * r,
+                      cy + sinf(an + .26f) * r, 4, RGBA(220, 225, 255, 100));
+            }
         if (f[i].cortes) {                              /* super do ninja: cortes */
             float x = f[!i].x + W / 2, y = f[!i].y + H / 2;
             float an = (f[i].cortes / 9) * 2.1f, dx = cosf(an) * 150, dy = sinf(an) * 90;
@@ -487,7 +521,8 @@ static void desenhar(void)
             {   /* mostra o nome de quem venceu, sobre uma faixa da cor do time */
                 static const char *vence[NKIT] = { "LUTADOR VENCEU", "COWBOY VENCEU",
                                                    "VAMPIRO VENCEU", "CHAPOLIN VENCEU",
-                                                   "NINJA VENCEU" };
+                                                   "NINJA VENCEU",
+                                                   "LOBISOMEM VENCEU", "BRUXA VENCEU" };
                 const char *s = vence[kit[vencedor]];
                 float tx = 320 - (strlen(s) * 6 - 0.3f) * 5 / 2;
                 rect(0, 72, 640, 52, vencedor ? RGBA(40, 90, 200, 90) : RGBA(200, 50, 45, 90));

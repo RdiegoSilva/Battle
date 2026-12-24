@@ -31,6 +31,8 @@ typedef struct {
     struct { float x, y, vx, vy; int vida, espera; } morcego[18];
     int recarga, soando, paralisado;    /* mecanico: megafone (R2) */
     int extra_t, pazada;                /* vampiro: 2o dash e golpe de pa */
+    int uivo, voo, chuva;               /* lobisomem e bruxa */
+    struct { float x, y, vx, vy; int vida; } pocao[2], poca[2], cav[8];
     int eco, cortes;                    /* ninja: golpe do clone e super */
     int morte;                          /* quadros desde que caiu sem vida */
 } Fighter;
@@ -40,7 +42,7 @@ static char padbuf[2][256] __attribute__((aligned(64)));
 static Fighter f[2];
 static int vencedor = -1;
 enum { TELA_MENU, TELA_PREPARAR, TELA_FASE, TELA_CONTROLES, TELA_CREDITOS, TELA_LUTA };
-enum { LUTADOR, COWBOY, COVEIRO, MECANICO, NINJA, NKIT };
+enum { LUTADOR, COWBOY, COVEIRO, MECANICO, NINJA, LOBO, BRUXA, NKIT };
 /* O quarto lutador recebeu o visual do Chapolin; mantem o nome antigo para compatibilidade. */
 #define HEROI MECANICO
 static int tela = TELA_MENU, fase = 0, kit[2] = { LUTADOR, COWBOY };
@@ -77,7 +79,9 @@ static void nascer(int i)
     p->guarda = 100;
     f[!i].segura = f[!i].preso = 0;
     p->dash = p->dash_ar = p->invoca = p->mordidas = 0;
-    p->soando = p->paralisado = p->morte = p->extra_t = p->pazada = p->eco = p->cortes = 0;
+    p->soando = p->paralisado = p->morte = p->extra_t = p->pazada = p->eco = p->cortes = p->uivo = p->chuva = 0;
+    p->voo = 70;
+    memset(p->pocao, 0, sizeof p->pocao); memset(p->poca, 0, sizeof p->poca); memset(p->cav, 0, sizeof p->cav);
     memset(p->morcego, 0, sizeof p->morcego);
     memset(p->bala, 0, sizeof p->bala);
     p->hp = 100;
@@ -123,6 +127,7 @@ static void acertar(Fighter *p, Fighter *o, int dano, float base,
     if (o->evo == 1) dano = dano * 85 / 100;        /* formas altas aguentam mais */
     if (o->evo == 2) dano = dano * 65 / 100;
     if (kit[o - f] == NINJA) dano = dano * 5 / 4;   /* fragil */
+    if (kit[p - f] == LOBO && p->evo == 2) dano = dano * 6 / 5;
     if (o->defendendo) {                /* defendeu: gasta a guarda em vez de vida */
         o->guarda -= dano * 2;
         o->vx = dir * 2.0f;
@@ -134,6 +139,10 @@ static void acertar(Fighter *p, Fighter *o, int dano, float base,
     o->agarra = o->dash = o->invoca = 0;
     o->soando = o->paralisado = 0;
     o->hp -= dano;
+    if (kit[p - f] == LOBO && p->evo == 2 && !p->morte) {          /* rouba vida */
+        p->hp += dano / 3;
+        if (p->hp > 100) p->hp = 100;
+    }
     if (o->hp < 0) o->hp = 0;
     forca = base + (100 - o->hp) * escala;
     if (o->evo) forca *= o->evo == 2 ? 0.55f : 0.7f;
@@ -143,7 +152,8 @@ static void acertar(Fighter *p, Fighter *o, int dano, float base,
     if (o->evo == 2) o->stun = o->stun * 3 / 4;
     o->atk = 0;
     o->baixo = 0;
-    if ((kit[p - f] == COVEIRO && !p->mordidas) || (kit[p - f] == NINJA && !p->cortes)) {   /* bater carrega o super */
+    if ((kit[p - f] == COVEIRO && !p->mordidas) || (kit[p - f] == NINJA && !p->cortes) || kit[p - f] == LOBO ||
+        (kit[p - f] == BRUXA && !p->chuva)) {   /* bater carrega o super */
         p->super += dano * 3;
         if (p->super > 100) p->super = 100;
     }
@@ -274,7 +284,7 @@ static void atualizar(int i, int btn)
             p->baixo = 1; p->arma = 0; p->strong = 1; p->up = 0;   /* golpe para baixo */
             p->atk = 30; p->cool = 40; p->hit = 0;
             p->vy = 12.0f;
-        } else if (!p->cool && kit[i] == COVEIRO && (novo & PAD_SQUARE) &&
+        } else if (!p->cool && (kit[i] == COVEIRO || kit[i] == LOBO) && (novo & PAD_SQUARE) &&
                    (p->ground || !p->dash_ar || p->extra_t)) {     /* dash */
             p->pazada = 0;
             p->up = (btn & PAD_UP) != 0;
@@ -283,7 +293,7 @@ static void atualizar(int i, int btn)
             p->dash += PREPARO; p->atk = p->dash + 1;
             p->duracao = p->dash - PREPARO;
             if (p->extra_t) { p->extra_t = 0; p->cool = 32; }      /* 2o dash */
-            else if (p->evo) { p->extra_t = p->dash + 45; p->cool = 0; } /* formas 2 e 3 */
+            else if (p->evo && kit[i] == COVEIRO) { p->extra_t = p->dash + 45; p->cool = 0; } /* formas 2 e 3 */
             else p->cool = 42;
             if (!p->ground) p->dash_ar = 1;
         } else if (!p->cool && (novo & (PAD_CROSS | PAD_SQUARE))) {
@@ -303,10 +313,10 @@ static void atualizar(int i, int btn)
             if (p->arma && kit[i] == LUTADOR && p->evo == 2) p->cool = p->atk + 16;
             if (p->arma && kit[i] == MECANICO) { p->atk = 26; p->cool = 48; }
             p->hit = 0;
-        } else if (!p->cool && kit[i] == COVEIRO && p->evo && (novo & PAD_CIRCLE)) {
+        } else if (!p->cool && kit[i] == COVEIRO && p->evo && (btn & PAD_UP) && (novo & PAD_CIRCLE)) {
             p->pazada = p->strong = 1; p->arma = p->up = p->baixo = p->hit = 0;
             p->atk = 20; p->cool = 36;                              /* pazada */
-        } else if (!p->cool && kit[i] == NINJA && p->evo && (novo & PAD_CIRCLE)) {
+        } else if (!p->cool && kit[i] == NINJA && p->evo && (btn & PAD_UP) && (novo & PAD_CIRCLE)) {
             faiscas(p->x + W / 2, p->y + H / 2);            /* teleporte: surge nas costas */
             p->x = fminf(fmaxf(o->x - o->face * 40, 0), MUNDO - W);
             p->y = o->y; p->vy = 0; p->face = o->x >= p->x ? 1 : -1;
@@ -322,6 +332,10 @@ static void atualizar(int i, int btn)
         }
         if ((novo & PAD_R2) && p->evo == 2 && kit[i] == NINJA && p->super >= 100 && !p->cortes && !p->atk) {
             p->super = 0; p->cortes = p->cool = 48; p->dodge = 50;
+        }
+        if ((novo & PAD_R2) && p->evo == 2 && p->super >= 100 && !p->atk) {
+            if (kit[i] == LOBO) { p->super = 0; p->uivo = p->invoca = 30; p->cool = 40; }
+            else if (kit[i] == BRUXA && !p->chuva) { p->super = 0; p->chuva = 96; p->cool = 30; }
         }
         if ((novo & PAD_R1) && p->barra >= 100 && p->evo < 2) {
             p->dash = 0;
@@ -361,6 +375,8 @@ static void atualizar(int i, int btn)
     }
 
     if (!p->trans && !p->preso && !p->dash) p->vy += 0.5f;
+    if (kit[i] == BRUXA && p->evo && !p->ground && !p->stun && !p->jumps && p->voo > 0 &&
+        (btn & PAD_TRIANGLE)) { p->vy = -2.2f; p->voo--; }              /* vassoura */
     if (p->vy > (p->baixo ? 13 : 11)) p->vy = p->baixo ? 13 : 11;
     antes = p->y;
     p->x += p->vx;
@@ -375,7 +391,8 @@ static void atualizar(int i, int btn)
         if (p->vy >= 0 && antes + H <= plat[fase][k][2] && p->y + H >= plat[fase][k][2] &&
             p->x + W > plat[fase][k][0] && p->x < plat[fase][k][1]) {
             p->y = plat[fase][k][2] - H;
-            p->vy = 0; p->ground = 1; p->jumps = p->evo == 2 ? 2 : 1;  /* forma 3: pulo triplo */
+            p->vy = 0; p->ground = 1; p->jumps = p->evo == 2 || (kit[i] == LOBO && p->evo) ? 2 : 1;
+            p->voo = 70;
             p->dash_ar = 0;
             if (p->baixo) { p->baixo = 0; p->atk = 0; p->cool = 14; }
         }
@@ -384,7 +401,7 @@ static void atualizar(int i, int btn)
     if (p->atk) {
         int ativo = !p->arma && !p->baixo && (p->strong ? p->atk <= 10 : p->atk <= 8);
         p->atk--;
-        if (p->arma && kit[i] == COVEIRO) {             /* dash: acerta quem atravessa */
+        if (p->arma && (kit[i] == COVEIRO || kit[i] == LOBO)) {   /* dash: acerta quem atravessa */
             if (p->dash && p->dash < p->duracao && !p->hit && !o->dodge && !o->trans &&
                 p->x - (p->evo == 2 ? 32 : 14) < o->x + W && p->x + W + (p->evo == 2 ? 32 : 14) > o->x &&
                 p->y - (p->up ? 20 : 0) < o->y + H && p->y + H > o->y) {
@@ -402,6 +419,15 @@ static void atualizar(int i, int btn)
                     p->hit = 1;
                 }
             }
+        } else if (p->arma && kit[i] == BRUXA) {        /* lanca pocoes */
+            if (p->atk == 12)
+                for (k = 0; k < (p->evo == 2 ? 2 : 1); k++) {
+                    p->pocao[k].x = p->x + W / 2 + p->face * 20;
+                    p->pocao[k].y = p->y;
+                    p->pocao[k].vx = p->face * (k ? 3.5f : 6.0f);
+                    p->pocao[k].vy = -5.0f;
+                    p->pocao[k].vida = 90;
+                }
         } else if (p->arma && kit[i] == NINJA) {        /* shuriken (o clone joga junto) */
             if (p->atk == 12) {
                 disparar(p, 0, 13.0f, 35, 0, 1);
@@ -447,6 +473,51 @@ static void atualizar(int i, int btn)
             }
         }
     }
+
+    for (k = 0; k < 2; k++) {                           /* pocoes e pocas */
+        if (p->pocao[k].vida) {
+            float px, py, antes_y = p->pocao[k].y;
+            int j, quebrou = 0;
+            p->pocao[k].vida--;
+            p->pocao[k].vy += 0.35f;
+            px = p->pocao[k].x += p->pocao[k].vx;
+            py = p->pocao[k].y += p->pocao[k].vy;
+            if (!o->dodge && !o->trans && px > o->x - 8 && px < o->x + W + 8 && py > o->y && py < o->y + H) {
+                acertar(p, o, 8, 3.0f, 0.03f, 0, p->face);
+                quebrou = 1; py = o->y + H;
+            }
+            for (j = 0; j < NPLAT && !quebrou; j++)
+                if (p->pocao[k].vy > 0 && antes_y <= plat[fase][j][2] && py >= plat[fase][j][2] &&
+                    px > plat[fase][j][0] && px < plat[fase][j][1]) { quebrou = 1; py = plat[fase][j][2]; }
+            if (quebrou) {
+                p->pocao[k].vida = 0;
+                p->poca[k].x = px; p->poca[k].y = py; p->poca[k].vida = 180;
+            }
+        }
+        if (p->poca[k].vida && !(--p->poca[k].vida % 20) && !o->dodge && !o->trans && !o->morte &&
+            fabsf(o->x + W / 2 - p->poca[k].x) < 34 && fabsf(o->y + H - p->poca[k].y) < 14) {
+            o->hp -= 2;                                 /* veneno */
+            if (o->hp < 0) o->hp = 0;
+        }
+    }
+    if (p->chuva && !(--p->chuva % 12)) {               /* chuva de caveiras */
+        k = p->chuva / 12;
+        p->cav[k].x = o->x + W / 2 + (k % 3 - 1) * 45;
+        p->cav[k].y = o->y - 230; p->cav[k].vida = 60;
+    }
+    for (k = 0; k < 8; k++)
+        if (p->cav[k].vida) {
+            p->cav[k].vida--;
+            p->cav[k].y += 7.0f;
+            if (!o->dodge && !o->trans && fabsf(p->cav[k].x - (o->x + W / 2)) < 20 &&
+                fabsf(p->cav[k].y - (o->y + H / 2)) < 24) {
+                acertar(p, o, 4, 2.0f, 0.02f, 0, p->face);
+                p->cav[k].vida = 0;
+            }
+        }
+    if (p->uivo && --p->uivo == 15 && !o->dodge && !o->trans &&    /* uivo empurra */
+        fabsf(o->x - p->x) < 220 && fabsf(o->y - p->y) < 120)
+        acertar(p, o, 9, 9.0f, 0.06f, 0, o->x >= p->x ? 1 : -1);
 
     if (p->eco && !--p->eco && !o->dodge && !o->trans &&      /* golpe do clone */
         fabsf(o->x - p->x) < 100 && fabsf(o->y - p->y) < 50)
@@ -495,7 +566,7 @@ static void atualizar(int i, int btn)
         if (p->preso) o->segura = 0;
         p->segura = p->preso = p->agarra = p->atk = p->arma = p->baixo = 0;
         p->trans = p->dash = p->invoca = p->mordidas = p->defendendo = 0;
-        p->cortes = p->eco = 0;
+        p->cortes = p->eco = p->uivo = p->chuva = 0;
         p->soando = p->paralisado = 0;
         faiscas(p->x + W / 2, p->y + H / 3);
         tremor = 10;

@@ -131,12 +131,14 @@ static Roupa roupa(int tipo, int i, int ev)
     Roupa o;
     o.det = RGB(r, g, b);                /* a forma 3 mantem a cor do time nos detalhes */
     if (ev) {                                            /* cada personagem tem o seu traje em cada forma */
-        static const u8 FM[5][2][3] = {                  /* 0,0,0 = continua com a cor do time */
+        static const u8 FM[7][2][3] = {                  /* 0,0,0 = continua com a cor do time */
             { {0, 0, 0},      {38, 42, 78} },            /* LUTADOR: forma 2 fogo, forma 3 raio */
             { {50, 42, 52},   {238, 238, 244} },         /* COWBOY: pistoleiro negro, xerife branco */
             { {64, 150, 98},  {118, 58, 172} },          /* COVEIRO: verde fantasma, roxo sombrio */
             { {205, 45, 42},  {205, 45, 42} },
-            { {48, 42, 70},   {28, 28, 36} } };         /* HEROI: sempre vermelho */
+            { {48, 42, 70},   {28, 28, 36} },
+            { {112, 108, 118}, {48, 40, 46} },
+            { {88, 44, 120},  {50, 24, 80} } };         /* HEROI: sempre vermelho */
         const u8 *m = FM[tipo][ev - 1];
         if (m[0] | m[1] | m[2]) { r = m[0]; g = m[1]; b = m[2]; }
     }
@@ -152,9 +154,11 @@ static Roupa roupa(int tipo, int i, int ev)
     o.pele2 = RGB(200, 145, 112);
     o.cabelo = RGB(60, 38, 40);
     if (ev) {
-        static const u8 HC[5][2][3] = { { {255, 112, 32}, {226, 236, 255} }, { {36, 28, 30}, {226, 226, 236} },
+        static const u8 HC[7][2][3] = { { {255, 112, 32}, {226, 236, 255} }, { {36, 28, 30}, {226, 226, 236} },
                                         { {150, 255, 172}, {238, 222, 255} }, { {60, 38, 40}, {60, 38, 40} },
-                                        { {60, 38, 40}, {60, 38, 40} } };
+                                        { {60, 38, 40}, {60, 38, 40} },
+                                        { {112, 108, 118}, {48, 40, 46} },
+                                        { {120, 220, 90}, {235, 235, 245} } };
         o.cabelo = RGB(HC[tipo][ev - 1][0], HC[tipo][ev - 1][1], HC[tipo][ev - 1][2]);
     }
     if (tipo == COVEIRO) {
@@ -172,6 +176,17 @@ static Roupa roupa(int tipo, int i, int ev)
         if (!ev) { o.cor = RGB(46, 46, 62); o.esc = RGB(28, 28, 40); o.luz = RGB(100, 100, 130); }
         o.calca = o.cor; o.calca2 = o.esc; o.bota = RGB(24, 22, 32);
     }
+    if (tipo == LOBO) {
+        if (!ev) { o.cor = RGB(120, 84, 56); o.esc = RGB(80, 54, 38); o.luz = RGB(175, 135, 95); }
+        else { o.pele = RGB(r, g, b); o.pele2 = o.esc; }              /* pelagem */
+        o.calca = ev ? o.cor : RGB(65, 80, 115); o.calca2 = ev ? o.esc : RGB(45, 55, 85);
+    }
+    if (tipo == BRUXA) {
+        if (!ev) { o.cor = RGB(70, 40, 95); o.esc = RGB(45, 26, 64); o.luz = RGB(140, 100, 175); }
+        o.calca = o.cor; o.calca2 = o.esc; o.bota = RGB(30, 22, 38);
+        o.pele = RGB(190, 215, 150); o.pele2 = RGB(140, 165, 108);
+        if (!ev) o.cabelo = RGB(200, 90, 35);
+    }
     if (sombra) {
         o.cor = o.calca = o.pele = o.luz = o.det = RGBA(60, 40, 110, 80);
         o.esc = o.calca2 = o.pele2 = o.bota = o.cabelo = RGBA(30, 20, 60, 80);
@@ -182,12 +197,14 @@ static Roupa roupa(int tipo, int i, int ev)
 /* cor da energia de cada transformacao (aura, poder, brilho) */
 static void tema(int tipo, int ev, int *r, int *g, int *b)
 {
-    static const u8 T4[5][3][3] = {
+    static const u8 T4[7][3][3] = {
         { {255, 220, 120}, {255, 110, 30},  {90, 220, 255} },     /* LUTADOR: fogo, raio */
         { {255, 220, 120}, {210, 60, 50},   {240, 240, 255} },    /* COWBOY: brasas, meio-dia */
         { {255, 220, 120}, {80, 230, 120},  {170, 90, 255} },     /* COVEIRO: fantasma, sombra */
         { {255, 220, 120}, {255, 110, 70},  {90, 230, 255} },     /* HEROI */
-        { {255, 220, 120}, {150, 90, 230},  {60, 255, 190} } };   /* NINJA */
+        { {255, 220, 120}, {150, 90, 230},  {60, 255, 190} },     /* NINJA */
+        { {255, 220, 120}, {200, 200, 210}, {255, 40, 40} },
+        { {255, 220, 120}, {90, 230, 90},   {210, 80, 255} } };
     *r = T4[tipo][ev][0]; *g = T4[tipo][ev][1]; *b = T4[tipo][ev][2];
 }
 
@@ -231,6 +248,29 @@ static void cabeca(int tipo, const Roupa *o, float x, float y, int ev, int dor)
             Q(x - 8.4f, y - 14, x + 8.6f, y - 14, x + 9, y - 10, x - 8.2f, y - 10, o->det);
             M(x - 5, y - 22, x - 4, y - 17, 1.5f, RGB(120, 110, 145));
         }
+    } else if (tipo == LOBO) {
+        if (!ev) {                                        /* humano: cabelo desgrenhado */
+            for (k = 0; k < 4; k++)
+                T(x - 11 + k * 5, y - 5, x - 3 + k * 5, y - 7, x - 12 + k * 5, y - 16, o->cabelo);
+        } else {                                          /* lobo: orelhas e focinho */
+            T(x - 10, y - 4, x - 2, y - 9, x - 11, y - 21, o->cabelo);
+            T(x, y - 9, x + 7, y - 5, x + 4, y - 22, o->cabelo);
+            T(x - 6, y + 1, x - 17, y + 9, x - 2, y + 9, o->cabelo);
+            Q(x + 4, y - 1, x + 18, y + 2, x + 17, y + 6, x + 4, y + 9, o->pele);
+            B(x + 18, y + 3, 2.4f, TINTA);
+            if (!contorno) {
+                T(x + 9, y + 6, x + 11, y + 6, x + 10, y + 10, RGB(245, 245, 235));
+                T(x + 14, y + 6, x + 16, y + 6, x + 15, y + 9, RGB(245, 245, 235));
+                if (ev == 2) B(x + 4, y - 2, 3, RGB(255, 40, 30));
+            }
+        }
+    } else if (tipo == BRUXA) {                           /* cabelo e chapeu pontudo */
+        u64 pano = RGB(40, 24, 58);
+        T(x - 5, y - 7, x - 6, y + 6, x - 21, y + 15, o->cabelo);
+        M(x - 16, y - 7, x + 17, y - 8, 3.5f, pano);
+        T(x - 9, y - 8, x + 9, y - 8, x - 6, y - 31, pano);
+        T(x - 6, y - 31, x - 2, y - 24, x - 17, y - 27, pano);
+        M(x - 8, y - 11, x + 8, y - 11, 3, o->det);
     } else if (tipo == NINJA) {                           /* capuz, mascara e faixa */
         float v = sinf(quadro * 0.22f) * 3;
         Q(x - 10, y - 9, x + 7, y - 11, x + 11, y - 3, x - 11, y - 1, o->cor);
@@ -339,13 +379,13 @@ static void braco(const Roupa *o, int tipo, float ox_, float oy_, float cx, floa
 static void boneco(const Fighter *p, int i, float x, float pe, float escala)
 {
     int ev = p->evo, tipo = kit[i], k;
-    float s = ev == 2 ? 1.3f : ev ? 1.2f : 1.0f;
+    float s = ev == 2 ? (tipo == LOBO ? 1.45f : 1.3f) : ev ? 1.2f : 1.0f;
     Roupa o = roupa(tipo, i, ev);
     float anda = quadro * 0.32f;
     int andando = p->ground && fabsf(p->vx) > 1, dor = p->stun > 0 || p->preso;
     int armado = tipo == COWBOY, agarrando = p->agarra > 0 || p->segura > 0;
     int mec = tipo == HEROI, golpe_chave = mec && p->atk && p->arma;
-    int tiro = p->atk && p->arma && tipo != COVEIRO && !mec;
+    int tiro = p->atk && p->arma && tipo != COVEIRO && tipo != LOBO && !mec;
     int cova = tipo == COVEIRO, avanco = p->dash > 0;
     int mergulho = p->atk && p->baixo;                    /* golpe para baixo */
     int ativo = (p->atk && !p->arma && (p->baixo || p->atk <= (p->strong ? 10 : 8))) || avanco
@@ -602,6 +642,12 @@ static void boneco(const Fighter *p, int i, float x, float pe, float escala)
                 T(inc - 1, oy_ - 3, inc + 8, oy_ - 3, inc * .4f + 4, oy_ + 7, RGB(220, 215, 200));
                 B(inc * .5f + 3, oy_ + 9, 1.5f, RGB(230, 190, 80));
                 B(inc * .3f + 3, oy_ + 13, 1.5f, RGB(230, 190, 80));
+            } else if (tipo == BRUXA) {                   /* vestido e cinto */
+                T(inc * .4f - 6, qy - 3, inc * .4f + 6, qy - 3, -16, qy + 17, o.cor);
+                T(inc * .4f + 6, qy - 3, -16, qy + 17, 15, qy + 17, o.cor);
+                M(inc * .4f - 7, qy - 3, inc * .4f + 7, qy - 3, 3, o.det);
+            } else if (tipo == LOBO) {                    /* peito */
+                T(inc - 4, oy_ - 2, inc + 9, oy_ - 2, inc * .4f + 3, oy_ + 10, o.pele);
             } else if (tipo == NINJA) {                   /* tiras cruzadas */
                 M(inc - 6, oy_ - 1, inc + 7, oy_ + 13, 2.5f, o.det);
                 M(inc + 8, oy_ - 1, inc - 4, oy_ + 13, 2.5f, o.det);
