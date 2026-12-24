@@ -132,11 +132,11 @@ static void painel(Fighter *p, int i)
           p->evo == 2 ? RGB(130, 240, 255) : p->evo ? RGB(255, 205, 50) : RGB(255, 255, 255));
     if (p->barra >= 100 && p->evo < 2 && (quadro & 16) && (i == 0 || jogadores == 2) && !p->trans)
         texto("APERTE R1", x + 68, 351, 3, RGB(255, 230, 90));
-    if (kit[i] == COVEIRO || kit[i] == MECANICO) {      /* barra do super */
+    if (kit[i] == COVEIRO || kit[i] == HEROI) {      /* barra do super */
         rect(x + 68, 426, 119, 4, RGB(55, 55, 70));
         rect(x + 68, 426, p->super * 1.19f, 4, RGB(185, 100, 255));
         if (p->super >= 100 && (quadro & 16) && (i == 0 || jogadores == 2))
-            texto(kit[i] == COVEIRO ? "R2 SUPER" : "R2 MEGAFONE", x + 68, 337, 3, RGB(215, 160, 255));
+            texto(kit[i] == COVEIRO ? "R2 SUPER" : "R2 GRITO", x + 68, 337, 3, RGB(215, 160, 255));
     }
     numero(p->hp, x + 68, 376, RGB(255, quente, quente));
     rect(x + 68, 406, 119, 5, RGB(55, 55, 70));   /* barra de vida */
@@ -187,7 +187,8 @@ static void evolucao(int i)
     int k, j, t = TRANS - p->trans, depois = p->trans <= TRANS / 2;
     int nivel = p->evo + !depois;
     float x = p->x + W / 2, y = p->y + H / 2, pe = p->y + H, larg, d;
-    int r = nivel == 2 ? 120 : 255, g = 210, b = nivel == 2 ? 255 : 60;
+    int r, g, b;
+    tema(kit[i], p->evo + 1, &r, &g, &b);                /* a cor da transformacao que esta chegando */
 
     larg = depois ? p->trans * 1.3f : t * 1.3f;     /* coluna de luz */
     for (k = 1; k <= 3; k++)
@@ -211,10 +212,10 @@ static void evolucao(int i)
     if (d < 7) circ(x, y, 26 + (7 - d) * 3, RGBA(255, 255, 255, (int)(7 - d) * 15));
     if (depois) {
         escrito_mundo(nivel == 2 ? "FORMA 3" : "FORMA 2", x, pe - 98, 3, RGB(r, g, b));
-        escrito_mundo(kit[i] == COWBOY ? (nivel == 2 ? "CALIBRE 12" : "2 PISTOLAS")
+        escrito_mundo(kit[i] == COWBOY ? (nivel == 2 ? "CALIBRE 12" : "RAJADA DE 3")
                       : kit[i] == COVEIRO ? (nivel == 2 ? "MAIS MORCEGOS" : "DASH RAPIDO")
-                      : kit[i] == MECANICO ? (nivel == 2 ? "CHAVE MESTRA" : "MAIS ALCANCE")
-                                      : (nivel == 2 ? "SUPER PODER" : "PODER DUPLO"), x, pe - 80, 2,
+                      : kit[i] == HEROI ? (nivel == 2 ? "MARRETA MESTRA" : "MAIS ALCANCE")
+                                      : (nivel == 2 ? "SUPER PODER" : "BOLA TELEGUIADA"), x, pe - 80, 2,
                       RGB(255, 255, 255));
     }
 }
@@ -263,6 +264,7 @@ static void desenhar(void)
                 } else if (kit[i] == LUTADOR) {         /* poder de energia */
                     float r = f[i].bala[k].peso > 1 ? 17 : 7;
                     int cr = i ? 90 : 255, cg = i ? 190 : 130, cb = i ? 255 : 60;
+                    if (f[i].bala[k].teleg) { cr = 255; cg = 90; cb = 205; }      /* bola teleguiada: rosa */
                     for (int j = 3; j > 0; j--) {
                         circ(bx - vx * j, by - vy * j, r * (1 - j * 0.18f), RGBA(cr, cg, cb, 40));
                     }

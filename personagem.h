@@ -82,7 +82,7 @@ static void pa(float x, float y, float ux, float uy, int ev)
 {
     float nx = -uy, ny = ux;
     u64 mad = RGB(145, 95, 50);
-    u64 aco = ev == 2 ? RGB(130, 235, 255) : ev ? RGB(255, 210, 60) : RGB(170, 175, 190);
+    u64 aco = ev == 2 ? RGB(200, 150, 255) : ev ? RGB(120, 240, 150) : RGB(170, 175, 190);
 #define PA_X(d, l) (x + ux * (d) + nx * (l))
 #define PA_Y(d, l) (y + uy * (d) + ny * (l))
     M(PA_X(-11, 0), PA_Y(-11, 0), PA_X(22, 0), PA_Y(22, 0), 3.6f, mad);
@@ -95,18 +95,39 @@ static void pa(float x, float y, float ux, float uy, int ev)
 #undef PA_Y
 }
 
-/* chave inglesa gigante do mecanico */
-static void chave(float x, float y, float ux, float uy, int ev)
+/* marreta bionica do heroi: cabo de aco com aneis, pistoes e uma cabeca listrada com nucleo de energia */
+static void marreta(float x, float y, float ux, float uy, int ev)
 {
-    float nx = -uy, ny = ux;
-    u64 aco = ev == 2 ? RGB(130, 235, 255) : ev ? RGB(255, 210, 60) : RGB(175, 185, 200);
+    float nx = -uy, ny = ux, pulso = 0.5f + 0.5f * sinf(quadro * 0.25f);
+    u64 aco = RGB(150, 160, 178), aco2 = RGB(96, 104, 122);
+    u64 cab = ev == 2 ? RGB(130, 235, 255) : RGB(255, 205, 50);
+    u64 lis = ev == 2 ? RGB(235, 250, 255) : ev ? RGB(255, 125, 55) : RGB(215, 50, 45);
+    u64 luz = ev == 2 ? RGB(255, 255, 255) : ev ? RGB(255, 235, 90) : RGB(80, 232, 255);
+    int k;
 #define CX(d, l) (x + ux * (d) + nx * (l))
 #define CY(d, l) (y + uy * (d) + ny * (l))
-    M(CX(-8, 0), CY(-8, 0), CX(26, 0), CY(26, 0), 6, aco);
-    B(CX(30, 0), CY(30, 0), 8, aco);
-    M(CX(31, -7), CY(31, -7), CX(43, -7), CY(43, -7), 6, aco);
-    M(CX(31, 7), CY(31, 7), CX(43, 7), CY(43, 7), 6, aco);
-    if (!contorno) M(CX(-6, 0), CY(-6, 0), CX(7, 0), CY(7, 0), 6.5f, RGB(40, 130, 120));
+    M(CX(-9, 0), CY(-9, 0), CX(27, 0), CY(27, 0), 4.8f, aco);                       /* cabo de aco */
+    M(CX(-6, 0), CY(-6, 0), CX(5, 0), CY(5, 0), 6.0f, cab);                         /* empunhadura */
+    M(CX(27, -4.5f), CY(27, -4.5f), CX(31, -7), CY(31, -7), 3, aco2);              /* pistoes ate a cabeca */
+    M(CX(27, 4.5f), CY(27, 4.5f), CX(31, 7), CY(31, 7), 3, aco2);
+    M(CX(34, -11.5f), CY(34, -11.5f), CX(34, 11.5f), CY(34, 11.5f), 15.5f, aco2);               /* cabeca: base de metal */
+    M(CX(34, -8.5f), CY(34, -8.5f), CX(34, 8.5f), CY(34, 8.5f), 15.5f, lis);
+    B(CX(-10, 0), CY(-10, 0), 3.8f, aco);
+    if (!contorno) {
+        for (k = 0; k < 3; k++) M(CX(8 + k * 6, 0), CY(8 + k * 6, 0), CX(9.5f + k * 6, 0), CY(9.5f + k * 6, 0), 6.2f, aco2);   /* aneis */
+        M(CX(-6, 0), CY(-6, 0), CX(5, 0), CY(5, 0), 1.2f, aco2);
+        for (k = -1; k <= 1; k += 2) {
+            M(CX(28.5f, k * 6.6f), CY(28.5f, k * 6.6f), CX(39.5f, k * 6.6f), CY(39.5f, k * 6.6f), 2.2f, cab);          /* listras */
+            M(CX(27.5f, k * 12.0f), CY(27.5f, k * 12.0f), CX(40.5f, k * 12.0f), CY(40.5f, k * 12.0f), 3.4f, aco);      /* aneis de aco nas pontas */
+            B(CX(30.5f, k * 12.0f), CY(30.5f, k * 12.0f), 1.0f, aco2); B(CX(37.5f, k * 12.0f), CY(37.5f, k * 12.0f), 1.0f, aco2);   /* parafusos */
+        }
+        M(CX(29, -8), CY(29, -8), CX(29, 7), CY(29, 7), 1.6f, RGB(255, 255, 255));                                     /* reflexo */
+        B(CX(34, 0), CY(34, 0), 5.2f, aco2);                                                                           /* nucleo de energia */
+        B(CX(34, 0), CY(34, 0), 3.4f + pulso * 1.2f, luz);
+        B(CX(34, 0), CY(34, 0), 1.5f, RGB(255, 255, 255));
+        circ(LX(CX(34, 0)), LY(CY(34, 0)), (7 + pulso * 2) * ps, (luz & 0x00FFFFFFull) | ((u64)(14 + (int)(pulso * 10)) << 24));   /* brilho */
+        B(CX(-10, 0), CY(-10, 0), 1.9f, luz);                                                                          /* luz no fim do cabo */
+    }
 #undef CX
 #undef CY
 }
@@ -119,9 +140,16 @@ static Roupa roupa(int tipo, int i, int ev)
     int r = base[i][0], g = base[i][1], b = base[i][2];
     Roupa o;
     o.det = RGB(r, g, b);                /* a forma 3 mantem a cor do time nos detalhes */
-    if (ev == 1) { r = 240; g = 180; b = 30; }
-    if (ev == 2) { r = 225; g = 232; b = 255; }
-    else o.det = RGB(r, g, b);
+    if (ev) {                                            /* cada personagem tem o seu traje em cada forma */
+        static const u8 FM[4][2][3] = {                  /* 0,0,0 = continua com a cor do time */
+            { {0, 0, 0},      {38, 42, 78} },            /* LUTADOR: forma 2 fogo, forma 3 raio */
+            { {50, 42, 52},   {238, 238, 244} },         /* COWBOY: pistoleiro negro, xerife branco */
+            { {64, 150, 98},  {118, 58, 172} },          /* COVEIRO: verde fantasma, roxo sombrio */
+            { {205, 45, 42},  {205, 45, 42} } };         /* HEROI: sempre vermelho */
+        const u8 *m = FM[tipo][ev - 1];
+        if (m[0] | m[1] | m[2]) { r = m[0]; g = m[1]; b = m[2]; }
+    }
+    if (ev != 2) o.det = RGB(r, g, b);
     if (tipo == COVEIRO && !ev) { r = r * 45 / 100 + 20; g = g * 45 / 100 + 14; b = b * 45 / 100 + 28; }
     o.cor = RGB(r, g, b);
     o.esc = RGB(r * 6 / 10, g * 6 / 10, b * 6 / 10);
@@ -131,17 +159,35 @@ static Roupa roupa(int tipo, int i, int ev)
     o.bota   = tipo == COWBOY ? RGB(120, 70, 35) : RGB(55, 48, 70);
     o.pele  = RGB(245, 195, 150);
     o.pele2 = RGB(200, 145, 112);
-    o.cabelo = ev == 2 ? RGB(140, 240, 255) : ev ? RGB(255, 235, 90) : RGB(60, 38, 40);
+    o.cabelo = RGB(60, 38, 40);
+    if (ev) {
+        static const u8 HC[4][2][3] = { { {255, 112, 32}, {226, 236, 255} }, { {36, 28, 30}, {226, 226, 236} },
+                                        { {150, 255, 172}, {238, 222, 255} }, { {60, 38, 40}, {60, 38, 40} } };
+        o.cabelo = RGB(HC[tipo][ev - 1][0], HC[tipo][ev - 1][1], HC[tipo][ev - 1][2]);
+    }
     if (tipo == COVEIRO) {
         o.calca = RGB(52, 46, 66); o.calca2 = RGB(34, 30, 46); o.bota = RGB(36, 30, 40);
         o.pele = RGB(196, 212, 184); o.pele2 = RGB(142, 162, 140);
         if (!ev) o.cabelo = RGB(215, 215, 228);
     }
-    if (tipo == MECANICO) {                               /* macacao */
-        o.calca = RGB(40, 130, 120); o.calca2 = RGB(26, 88, 84); o.bota = RGB(95, 65, 45);
-        o.pele = RGB(170, 115, 80); o.pele2 = RGB(130, 85, 60);
+    if (tipo == HEROI) {                                  /* uniforme classico do Chapolin */
+        if (!ev) { o.cor = RGB(190, 35, 38); o.esc = RGB(112, 20, 27); o.luz = RGB(244, 91, 78); }
+        o.calca = o.cor; o.calca2 = o.esc;                 /* meia-calca vermelha */
+        o.bota = ev == 2 ? RGB(120, 205, 235) : RGB(170, 35, 34);
+        o.pele = RGB(232, 174, 139); o.pele2 = RGB(174, 112, 91);
     }
     return o;
+}
+
+/* cor da energia de cada transformacao (aura, poder, brilho) */
+static void tema(int tipo, int ev, int *r, int *g, int *b)
+{
+    static const u8 T4[4][3][3] = {
+        { {255, 220, 120}, {255, 110, 30},  {90, 220, 255} },     /* LUTADOR: fogo, raio */
+        { {255, 220, 120}, {210, 60, 50},   {240, 240, 255} },    /* COWBOY: brasas, meio-dia */
+        { {255, 220, 120}, {80, 230, 120},  {170, 90, 255} },     /* COVEIRO: fantasma, sombra */
+        { {255, 220, 120}, {255, 110, 70},  {90, 230, 255} } };   /* HEROI */
+    *r = T4[tipo][ev][0]; *g = T4[tipo][ev][1]; *b = T4[tipo][ev][2];
 }
 
 /* cabeca com centro em (x,y); dor = levando golpe */
@@ -184,14 +230,34 @@ static void cabeca(int tipo, const Roupa *o, float x, float y, int ev, int dor)
             Q(x - 8.4f, y - 14, x + 8.6f, y - 14, x + 9, y - 10, x - 8.2f, y - 10, o->det);
             M(x - 5, y - 22, x - 4, y - 17, 1.5f, RGB(120, 110, 145));
         }
-    } else if (tipo == MECANICO) {                        /* capacete e oculos */
-        Q(x - 11, y - 6, x - 8, y - 14, x + 6, y - 15, x + 11, y - 6, o->cor);
-        M(x - 10, y - 6, x + 14, y - 6, 3.5f, o->esc);
-        B(x + 1, y - 10, 4, RGB(90, 70, 60)); B(x + 8, y - 10, 3.5f, RGB(90, 70, 60));
-        if (!contorno) { B(x + 1, y - 10, 2.4f, RGB(150, 240, 230)); B(x + 8, y - 10, 2, RGB(150, 240, 230)); }
+    } else if (tipo == HEROI) {                           /* Chapolin: capuz, antenas com mola e bolinhas */
+        u64 amar = ev == 2 ? RGB(130, 235, 255) : RGB(255, 205, 50);
+        float sw = sinf(quadro * 0.18f) * 1.8f + (dor ? 2.0f : 0.0f);
+        /* capuz vermelho envolvendo a cabeca, com costura e abertura do rosto */
+        Q(x - 12, y + 3, x - 12, y - 12, x - 5, y - 17, x + 7, y - 16, o->cor);
+        Q(x + 7, y - 16, x + 12, y - 10, x + 12, y + 3, x + 7, y + 6, o->cor);
+        M(x - 11, y + 3, x + 11, y + 3, 3.8f, o->esc);
+        if (!contorno) {
+            M(x - 10, y - 10, x - 6, y - 15, 1.4f, o->luz);
+            M(x + 7, y - 14, x + 10, y - 8, 1.3f, o->luz);
+        }
+        /* molas desenhadas em zigue-zague, como na roupa classica */
+        M(x - 3, y - 13, x - 4 + sw, y - 17, 1.7f, RGB(205, 205, 195));
+        M(x - 4 + sw, y - 17, x - 7 + sw, y - 20, 1.7f, RGB(205, 205, 195));
+        M(x - 7 + sw, y - 20, x - 5 + sw, y - 23, 1.7f, RGB(205, 205, 195));
+        M(x + 3, y - 13, x + 4 + sw, y - 17, 1.7f, RGB(205, 205, 195));
+        M(x + 4 + sw, y - 17, x + 7 + sw, y - 20, 1.7f, RGB(205, 205, 195));
+        M(x + 7 + sw, y - 20, x + 5 + sw, y - 23, 1.7f, RGB(205, 205, 195));
+        B(x - 5 + sw, y - 25, 3.1f, amar);
+        B(x + 5 + sw, y - 25, 3.1f, amar);
+        if (!contorno) {
+            M(x - 9, y - 7, x + 10, y - 7, 1.5f, amar);
+            B(x - 6 + sw, y - 26, 1.1f, RGB(255, 255, 255));
+            B(x + 4 + sw, y - 26, 1.1f, RGB(255, 255, 255));
+        }
     } else {
-        u64 couro = ev == 2 ? o->cor : RGB(135, 85, 42);
-        u64 claro = ev == 2 ? RGB(255, 255, 255) : RGB(180, 122, 65);
+        u64 couro = ev == 2 ? o->cor : ev == 1 ? RGB(44, 36, 46) : RGB(135, 85, 42);
+        u64 claro = ev == 2 ? RGB(255, 255, 255) : ev == 1 ? RGB(110, 80, 96) : RGB(180, 122, 65);
         T(x - 10, y - 4, x - 5, y - 4, x - 9, y + 6, o->cabelo);
         Q(x - 9, y - 18, x - 3, y - 20, x - 3, y - 7, x - 10, y - 7, couro);
         Q(x - 3, y - 20, x + 3, y - 16, x + 3, y - 7, x - 3, y - 7, couro);
@@ -211,7 +277,7 @@ static void cabeca(int tipo, const Roupa *o, float x, float y, int ev, int dor)
         B(x + 5, y + 6, 2.2f, TINTA);
     } else if (tipo == COVEIRO) {                         /* olheira, olho brilhando, costura */
         B(x + 4.5f, y, 3.4f, TINTA);
-        B(x + 5.2f, y, 1.7f, ev == 2 ? RGB(130, 240, 255) : ev ? RGB(255, 220, 60) : RGB(140, 255, 120));
+        B(x + 5.2f, y, 1.7f, ev == 2 ? RGB(235, 190, 255) : ev ? RGB(150, 255, 180) : RGB(140, 255, 120));
         M(x + 1, y - 4.5f, x + 9, y - 2, 1.6f, TINTA);
         M(x + 2, y + 6, x + 8, y + 5.5f, 1, TINTA);
         M(x + 3.5f, y + 4.5f, x + 3.5f, y + 7.5f, .8f, TINTA);
@@ -234,6 +300,10 @@ static void perna(const Roupa *o, int tipo, float qx, float qy, float jx, float 
     M2(jx, jy + 1, (jx + fx) / 2 - 1, (jy + fy) / 2 - 2, 5, 6.8f, c);   /* panturrilha */
     M(fx, fy - 7, fx, fy - 3, 8, o->bota);                /* cano */
     M(fx, fy - 3, fx + 6, fy - 2.5f, 5.5f, o->bota);      /* pe */
+    if (!contorno) {
+        M2(qx - 1, qy + 2, jx - 1, jy + 1, 1.3f, 1.0f, o->luz);
+        M(fx - 2, fy - 6, fx - 2, fy - 3, 1.0f, o->luz);
+    }
     if (!contorno && tipo == COWBOY) {
         M(fx - 3, fy - 8, fx + 3, fy - 8, 1.5f, RGB(190, 130, 70));
         B(fx - 5, fy - 3, 1.7f, RGB(230, 210, 120));      /* espora */
@@ -251,6 +321,10 @@ static void braco(const Roupa *o, int tipo, float ox_, float oy_, float cx, floa
     if (tipo == LUTADOR)                                  /* faixa no pulso */
         M(cx + (hx - cx) * .6f, cy + (hy - cy) * .6f, hx, hy, 6, o->bota);
     B(hx, hy, mao, tipo != LUTADOR ? (frente ? o->pele : o->pele2) : (frente ? o->cor : o->esc));
+    if (!contorno) {
+        M2(ox_ + 1, oy_ - 1, cx, cy - 1, 1.4f, 1.0f, o->luz);
+        if (tipo == HEROI) M(hx - 1, hy - 1, hx + 1, hy - 1, 1.0f, RGB(255, 205, 160));
+    }
 }
 
 /* desenha o boneco de p com os pes em (x,pe); i = lado (0 vermelho, 1 azul) */
@@ -262,7 +336,7 @@ static void boneco(const Fighter *p, int i, float x, float pe, float escala)
     float anda = quadro * 0.32f;
     int andando = p->ground && fabsf(p->vx) > 1, dor = p->stun > 0 || p->preso;
     int armado = tipo == COWBOY, agarrando = p->agarra > 0 || p->segura > 0;
-    int mec = tipo == MECANICO, golpe_chave = mec && p->atk && p->arma;
+    int mec = tipo == HEROI, golpe_chave = mec && p->atk && p->arma;
     int tiro = p->atk && p->arma && tipo != COVEIRO && !mec;
     int cova = tipo == COVEIRO, avanco = p->dash > 0;
     int mergulho = p->atk && p->baixo;                    /* golpe para baixo */
@@ -391,7 +465,7 @@ static void boneco(const Fighter *p, int i, float x, float pe, float escala)
                                   ux = 0.15f; uy = -0.99f; }
     }
 
-    if (mec) {                                            /* onde vai a chave */
+    if (mec) {                                            /* onde vai a marreta */
         ux = -0.5f; uy = -0.87f;                          /* apoiada no ombro */
         if (golpe_chave) {
             if (ativo) { mao[1][0] = p->up ? 8 : 20; mao[1][1] = p->up ? oy_ - 14 : oy_ + 3;
@@ -411,44 +485,49 @@ static void boneco(const Fighter *p, int i, float x, float pe, float escala)
             circ(LX(ax + 3), LY(ay - 18), (9 - k) * ps, RGBA(150, 90, 230, 60 - k * 9));
         }
 
-    if (ev == 2) {                                        /* forma 3: energia, raios e asas duplas */
-        float bate = sinf(quadro * 0.2f) * 7, gira = quadro * 0.09f;
+    if (ev) {                                             /* aura da transformacao: cada personagem tem a sua */
+        int ar, ag, ab;
+        float bate = sinf(quadro * 0.22f) * 6, gira = quadro * 0.09f;
+        tema(tipo, ev, &ar, &ag, &ab);
         for (k = 3; k > 0; k--)
-            circ(x, pe - 28 * ps, (21 + k * 8 + bate / 3) * ps, RGBA(110, 170, 255, 20));
-        for (k = 0; k < 4; k++) {
-            float c = k * 7 + bate;
-            tri(LX(-4), LY(oy_ + k * 2), LX(-52 + k * 6), LY(oy_ - 36 + c),
-                LX(-13), LY(oy_ + 7 + k * 3), RGBA(150, 230, 255, 90));
-            tri(LX(4), LY(oy_ + k * 2), LX(46 - k * 6), LY(oy_ - 36 + c),
-                LX(11), LY(oy_ + 7 + k * 3), RGBA(190, 150, 255, 60));
-        }
-        for (k = 0; k < 3; k++) {                         /* raios */
-            float a = k * 2.094f + (quadro / 4) * 1.3f;
-            float ax = cosf(a) * 14, ay = -26 + sinf(a) * 20;
-            float bx = cosf(a) * 23 + 4, by = -26 + sinf(a) * 28 - 4;
-            linha(LX(ax), LY(ay), LX(bx), LY(by), 2, RGB(190, 245, 255));
-            linha(LX(bx), LY(by), LX(cosf(a) * 30 - 2), LY(-26 + sinf(a) * 37), 1.5f,
-                  RGB(255, 255, 255));
-        }
-        for (k = 0; k < 3; k++) {                         /* esferas em volta */
-            float a = gira + k * 2.094f;
-            float ex = x + cosf(a) * 30 * ps, ey = pe - (30 - sinf(a) * 9) * ps;
-            circ(ex, ey, 6, RGBA(120, 220, 255, 45)); circ(ex, ey, 2.5f, RGB(235, 255, 255));
-        }
-    } else if (ev) {                                      /* aura e asas */
-        float bate = sinf(quadro * 0.25f) * 8;
-        for (k = 3; k > 0; k--)
-            circ(x, pe - 28 * ps, (19 + k * 7 + bate / 3) * ps, RGBA(255, 210, 60, 16));
-        for (k = 0; k < 3; k++) {
-            tri(LX(-4), LY(oy_ + k * 4), LX(-44 + k * 7), LY(oy_ - 24 + k * 13 + bate),
-                LX(-16), LY(oy_ + 12 + k * 4), RGBA(255, 250, 215, 95));
-            tri(LX(4), LY(oy_ + k * 4), LX(40 - k * 7), LY(oy_ - 24 + k * 13 + bate),
-                LX(14), LY(oy_ + 12 + k * 4), RGBA(255, 250, 215, 55));
+            circ(x, pe - 28 * ps, (20 + k * 7.5f + bate / 3) * ps, RGBA(ar, ag, ab, ev == 2 ? 20 : 15));
+        if (ev == 1 && (tipo == LUTADOR || tipo == COVEIRO)) {          /* chamas subindo em volta do corpo */
+            for (k = 0; k < 7; k++) {
+                float fx = (k - 3) * 6.5f, h = 20 + ((quadro * 3 + k * 37) % 22) + (k & 1 ? 8 : 0);
+                float sw = sinf(quadro * 0.3f + k) * 3;
+                tri(LX(fx - 4.5f), LY(-3), LX(fx + 4.5f), LY(-3), LX(fx + sw), LY(-3 - h), RGBA(ar, ag, ab, 95));
+                tri(LX(fx - 2.5f), LY(-3), LX(fx + 2.5f), LY(-3), LX(fx + sw), LY(-3 - h * .6f), RGBA(255, 245, 210, 110));
+            }
+        } else if (ev == 1) {                                           /* brasas subindo (cowboy e heroi) */
+            for (k = 0; k < 12; k++) {
+                float t = (float)((quadro * 2 + k * 13) % 50);
+                circ(LX(-16 + (k * 7) % 32 + sinf(t * .2f + k) * 3), LY(-4 - t * .95f), (2.0f - t / 40) * ps, RGBA(ar, ag, ab, 170 - (int)t * 3));
+            }
+        } else if (tipo == COWBOY) {                                    /* xerife: estrelas de lata girando */
+            for (k = 0; k < 4; k++) {
+                float a2 = gira + k * 1.5708f, ex = x + cosf(a2) * 31 * ps, ey = pe - (30 - sinf(a2) * 9) * ps;
+                tri(ex - 5 * ps, ey, ex, ey - 8 * ps, ex + 5 * ps, ey, RGB(240, 240, 255));
+                tri(ex - 5 * ps, ey, ex, ey + 8 * ps, ex + 5 * ps, ey, RGB(190, 190, 215));
+                circ(ex, ey, 11 * ps, RGBA(ar, ag, ab, 28));
+            }
+        } else {                                                        /* raios e esferas (lutador, coveiro e heroi) */
+            for (k = 0; k < 3; k++) {
+                float a2 = k * 2.094f + (quadro / 4) * 1.3f;
+                float ax = cosf(a2) * 14, ay = -26 + sinf(a2) * 20;
+                float bx = cosf(a2) * 23 + 4, by = -26 + sinf(a2) * 28 - 4;
+                linha(LX(ax), LY(ay), LX(bx), LY(by), 2, RGB((ar + 255) / 2, (ag + 255) / 2, (ab + 255) / 2));
+                linha(LX(bx), LY(by), LX(cosf(a2) * 30 - 2), LY(-26 + sinf(a2) * 37), 1.5f, RGB(255, 255, 255));
+            }
+            for (k = 0; k < 3; k++) {
+                float a2 = gira + k * 2.094f;
+                float ex = x + cosf(a2) * 30 * ps, ey = pe - (30 - sinf(a2) * 9) * ps;
+                circ(ex, ey, 6, RGBA(ar, ag, ab, 55)); circ(ex, ey, 2.5f, RGB(255, 255, 255));
+            }
         }
     }
 
     for (contorno = 1; contorno >= 0; contorno--) {
-        if (ev == 2) {                                    /* capa */
+        if (ev == 2 && (tipo == HEROI || tipo == COWBOY)) {   /* capa */
             float v = sinf(quadro * 0.18f) * 4;
             Q(inc - 8, oy_ - 2, inc + 3, oy_ - 2, -9 - v, -3, -24 - v, -7 + v, o.det);
         }
@@ -459,12 +538,29 @@ static void boneco(const Fighter *p, int i, float x, float pe, float escala)
             else pistola(mao[0][0], mao[0][1], poder ? -0.5f : -0.8f, poder ? -0.86f : 0.6f);
         }
         perna(&o, tipo, -3, qy, j[0][0], j[0][1], fo[0][0], fo[0][1], 0);
+        if (tipo == HEROI) {                              /* short amarelo sobre a meia-calca vermelha */
+            u64 amarelo = ev == 2 ? RGB(120, 205, 235) : RGB(245, 190, 45);
+            Q(-10, qy - 1, 10, qy - 1, 11, -5, -9, -5, amarelo);
+            Q(-9, -5, 11, -5, 10, -1, -8, -1, RGB(205, 145, 32));
+            if (!contorno) {
+                M(-8, qy - 1, -7, -5, 1.4f, RGB(255, 225, 105));
+                M(8, qy - 1, 7, -5, 1.4f, RGB(255, 225, 105));
+                M(-1, qy, 0, -4, 1.0f, RGB(205, 145, 32));
+            }
+        }
         /* tronco */
         Q(inc - 10, oy_ - 1, inc + 10, oy_ - 1, inc * .5f + 5.5f, oy_ + 10,
           inc * .5f - 5.5f, oy_ + 10, o.cor);                /* peito */
         Q(inc * .5f - 5.5f, oy_ + 10, inc * .5f + 5.5f, oy_ + 10, 7, qy + 2, -7, qy + 2, o.cor);
         M(inc - 6, oy_, inc + 6, oy_, 6, o.cor);
         M2(inc + 1, oy_ - 1, inc * 1.2f + 1, cy + 4, 6, 5, o.pele2);    /* pescoco */
+        if (tipo == HEROI) {                              /* gola alta: cobre o pescoco ate o queixo */
+            M(inc + 0.5f, oy_ - 1, inc * 1.2f + 1.5f, cy + 7, 10.5f, o.cor);
+            if (!contorno) {
+                M(inc + 0.5f, oy_ - 2, inc * 1.2f + 1.5f, cy + 6, 2.2f, o.luz);
+                M(inc - 4.5f, oy_ + 1.5f, inc + 5.5f, oy_ + 1.5f, 2.6f, ev == 2 ? RGB(130, 235, 255) : RGB(255, 205, 50));
+            }
+        }
         if (!contorno) {
             Q(inc - 10, oy_ - 1, inc - 4, oy_ - 1, -2, qy, -7, qy, o.esc);
             if (tipo == LUTADOR) {                        /* gola do quimono */
@@ -475,10 +571,22 @@ static void boneco(const Fighter *p, int i, float x, float pe, float escala)
                 T(inc - 1, oy_ - 3, inc + 8, oy_ - 3, inc * .4f + 4, oy_ + 7, RGB(220, 215, 200));
                 B(inc * .5f + 3, oy_ + 9, 1.5f, RGB(230, 190, 80));
                 B(inc * .3f + 3, oy_ + 13, 1.5f, RGB(230, 190, 80));
-            } else if (tipo == MECANICO) {                /* peitilho e alcas */
-                Q(inc - 6, oy_ + 6, inc + 7, oy_ + 6, 7, qy, -7, qy, o.calca);
-                M(inc - 6, oy_ + 6, inc - 8, oy_ - 2, 2.5f, o.calca);
-                M(inc + 7, oy_ + 6, inc + 8, oy_ - 2, 2.5f, o.calca);
+            } else if (tipo == HEROI) {                   /* escudo amarelo e iniciais CH */
+                u64 amar = ev == 2 ? RGB(130, 235, 255) : RGB(255, 205, 50);
+                u64 vermelho = RGB(170, 28, 32);
+                float c = inc * .5f + 2;
+                Q(c - 8, oy_ + 3, c + 8, oy_ + 3, c + 7, oy_ + 13, c - 7, oy_ + 13, amar);
+                T(c - 7, oy_ + 13, c + 7, oy_ + 13, c, oy_ + 22, amar);
+                /* brilho superior do escudo */
+                M(c - 6, oy_ + 4, c + 5, oy_ + 4, 1.2f, RGB(255, 238, 135));
+                /* letras CH vermelhas, legiveis mesmo no tamanho do PS2 */
+                M(c - 5, oy_ + 6, c - 5, oy_ + 12, 2.0f, vermelho);
+                M(c - 5, oy_ + 6, c - 1, oy_ + 6, 2.0f, vermelho);
+                M(c - 5, oy_ + 9, c - 2, oy_ + 9, 2.0f, vermelho);
+                M(c - 5, oy_ + 12, c - 1, oy_ + 12, 2.0f, vermelho);
+                M(c + 1, oy_ + 6, c + 1, oy_ + 12, 2.0f, vermelho);
+                M(c + 1, oy_ + 6, c + 5, oy_ + 6, 2.0f, vermelho);
+                M(c + 5, oy_ + 6, c + 5, oy_ + 12, 2.0f, vermelho);
             } else {                                      /* colete e estrela */
                 u64 col = RGB(105, 62, 34);
                 Q(inc - 9, oy_ - 2, inc - 1, oy_ - 2, -1, qy, -7, qy, col);
@@ -531,7 +639,7 @@ static void boneco(const Fighter *p, int i, float x, float pe, float escala)
         if (cova && !agarrando)
             pa(mao[1][0], mao[1][1], ux, uy, ev);
         if (mec && !agarrando && (golpe_chave || (!p->atk && !p->soando)))
-            chave(mao[1][0], mao[1][1], ux, uy, ev);
+            marreta(mao[1][0], mao[1][1], ux, uy, ev);
         if (mec && p->soando) {                           /* megafone */
             T(mao[1][0], mao[1][1], mao[1][0] + 16, mao[1][1] - 10,
               mao[1][0] + 16, mao[1][1] + 10, RGB(230, 235, 235));
@@ -558,7 +666,9 @@ static void boneco(const Fighter *p, int i, float x, float pe, float escala)
     }
     if (tiro && tipo == LUTADOR && p->atk > 12) {                 /* energia juntando nas maos */
         float r = (22 - p->atk) * (ev == 2 ? 1.6f : 0.9f) + 2;
-        circ(LX(mao[1][0] + ux * 5), LY(mao[1][1] + uy * 5), r * ps, RGBA(255, 220, 120, 70));
+        int ar, ag, ab;
+        tema(tipo, ev, &ar, &ag, &ab);
+        circ(LX(mao[1][0] + ux * 5), LY(mao[1][1] + uy * 5), r * ps, RGBA(ar, ag, ab, 70));
         circ(LX(mao[1][0] + ux * 5), LY(mao[1][1] + uy * 5), r * .45f * ps, RGB(255, 255, 230));
     }
     if (tiro && armado) {                                 /* clarao do tiro */
@@ -566,9 +676,10 @@ static void boneco(const Fighter *p, int i, float x, float pe, float escala)
             if (p->atk <= 12 && p->atk > 7)
                 clarao(mao[1][0] + ux * 30, mao[1][1] + uy * 30 - 2, 22);
         } else {
-            if (p->atk <= 12 && p->atk > 8) clarao(mao[1][0] + ux * 20, mao[1][1] + uy * 20 - 2, 11);
-            if (ev == 1 && p->atk <= 6 && p->atk > 2)
+            if (p->atk <= 12 && p->atk > 9) clarao(mao[1][0] + ux * 20, mao[1][1] + uy * 20 - 2, 11);
+            if (ev == 1 && p->atk <= 8 && p->atk > 5)
                 clarao(mao[0][0] + ux * 20, mao[0][1] + uy * 20 - 2, 11);
+            if (ev == 1 && p->atk <= 4 && p->atk > 1) clarao(mao[1][0] + ux * 20, mao[1][1] + uy * 20 - 2, 11);
         }
     }
 }
@@ -583,7 +694,7 @@ static void retrato(float x, float y, float s, int tipo, int i, int ev)
         if (!contorno) {
             if (tipo == LUTADOR) T(-4, 9, 7, 9, 2, 17, o.pele);
             else if (tipo == COWBOY) T(-7, 8, 9, 8, 2, 18, RGB(235, 225, 205));
-            else if (tipo == MECANICO) Q(-6, 12, 7, 12, 9, 19, -9, 19, o.calca);
+            else if (tipo == HEROI) T(-6, 11, 7, 11, 0.5f, 19, RGB(255, 205, 50));
             else { T(-4, 9, 7, 9, 2, 18, RGB(220, 215, 200)); M(-7, 10, 9, 10, 3.5f, o.det); }
         }
         cabeca(tipo, &o, 0, 0, ev, 0);

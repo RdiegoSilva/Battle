@@ -49,7 +49,7 @@ static int pensar(int eu)
         b |= PAD_R1;
 
     /* defesa: reage ao golpe com um pequeno atraso, e nem sempre */
-    if (!o->atk || (o->arma && !o->dash && kit[!eu] != MECANICO)) { a->viu = 0; a->reacao = 0; }
+    if (!o->atk || (o->arma && !o->dash && kit[!eu] != HEROI)) { a->viu = 0; a->reacao = 0; }
     else if (!a->viu) { a->viu = 1; a->reacao = 9 + sorte(9); }
     if (a->reacao && --a->reacao == 0 && pronto && adx < 90 && fabsf(dy) < 50) {
         int r = sorte(100);
@@ -145,14 +145,14 @@ static int pensar(int eu)
     if (a->tiro) a->tiro--;
     float longe_max = kit[eu] == COVEIRO ? 170 : p->evo == 2 ? 230 : 420;
     float destino = p->x + (dx >= 0 ? 190 : -190);       /* onde o dash termina */
-    if (kit[eu] != MECANICO && pronto && !a->tiro && !protegido && adx > (kit[eu] == COVEIRO ? 50 : 90) && adx < longe_max &&
+    if (kit[eu] != HEROI && pronto && !a->tiro && !protegido && adx > (kit[eu] == COVEIRO ? 50 : 90) && adx < longe_max &&
         fabsf(dy) < 26 && !a->saltar &&
         (kit[eu] != COVEIRO || fase == 1 || (destino > 225 && destino < 1050))) {
         b = (b & ~(PAD_LEFT | PAD_RIGHT)) | dir | PAD_SQUARE;
         a->tiro = 140 + sorte(110);
     }
 
-    if (kit[eu] == MECANICO && pronto && !protegido && fabsf(dy) < 30) {
+    if (kit[eu] == HEROI && pronto && !protegido && fabsf(dy) < 30) {
         if (p->super >= 100 && adx > 40 && adx < 180)
             b = (b & ~(PAD_LEFT | PAD_RIGHT)) | dir | PAD_R2;
         else if (adx < 70 && !a->tiro) {

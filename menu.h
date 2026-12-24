@@ -88,7 +88,7 @@ static void exibir(float x, float pe, int i, float escala)   /* boneco parado no
 #define QX(k) (171 + (k) * 76)
 static void seletor(void)
 {
-    static const char *nome[NKIT] = { "LUTADOR", "COWBOY", "COVEIRO", "MECANICO" };
+    static const char *nome[NKIT] = { "LUTADOR", "COWBOY", "COVEIRO", "DESASTRE" };
     u64 branco = RGB(255, 255, 255), ouro = RGB(255, 205, 50);
     u64 lado[2] = { RGB(240, 75, 60), RGB(60, 140, 255) };
     int i, k;
@@ -181,7 +181,7 @@ static void menu_desenhar(void)
     } else {
         static const char *aj[9] = { "TRIANGULO PULAR", "X BATER  3 SEGUIDOS FORTE",
             "NO AR  BAIXO E X", "QUADRADO ESPECIAL", "CIRCULO AGARRAR", "L1 DEFENDER",
-            "R1 TRANSFORMAR", "R2 SUPER OU MEGAFONE", "SELECT VOLTA AO MENU" };
+            "R1 TRANSFORMAR", "R2 SUPER OU GRITO", "SELECT VOLTA AO MENU" };
         caixa(100, 112, 440, 272);
         for (i = 0; i < 9; i++) centro(aj[i], 122 + i * 29, 4, branco);
         escrito("CIRCULO VOLTAR", 320, 400, 3, ouro);
