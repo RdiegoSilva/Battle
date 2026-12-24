@@ -398,7 +398,7 @@ static void pata(const Roupa *o, float qx, float qy, float ax, float ay, float b
 static void lobo_quatro(const Fighter *p, const Roupa *o, int ev)
 {
     int dor = p->stun > 0 || p->preso, k;
-    int correndo = p->ground && fabsf(p->vx) > 1, uivo = p->uivo > 0 || p->trans > 0;
+    int correndo = !p->morte && p->ground && fabsf(p->vx) > 1, uivo = p->uivo > 0 || p->trans > 0;
     int bote = p->dash > 0, mergulho = p->atk && p->baixo;
     int golpe = p->atk && !p->arma && !p->baixo && p->atk <= (p->strong ? 10 : 8);
     int arma_golpe = p->atk && !golpe && !bote && !mergulho && !p->arma;
@@ -528,7 +528,7 @@ static void boneco(const Fighter *p, int i, float x, float pe, float escala)
     float s = ev == 2 ? (tipo == LOBO ? 1.45f : 1.3f) : ev ? 1.2f : 1.0f;
     Roupa o = roupa(tipo, i, ev);
     float anda = quadro * 0.32f;
-    int andando = p->ground && fabsf(p->vx) > 1, dor = p->stun > 0 || p->preso;
+    int andando = !p->morte && p->ground && fabsf(p->vx) > 1, dor = p->stun > 0 || p->preso;
     int armado = tipo == COWBOY, agarrando = p->agarra > 0 || p->segura > 0;
     int mec = tipo == HEROI, golpe_chave = mec && p->atk && p->arma;
     int tiro = p->atk && p->arma && tipo != COVEIRO && tipo != LOBO && !mec;
@@ -704,7 +704,7 @@ static void boneco(const Fighter *p, int i, float x, float pe, float escala)
             circ(LX(ax + 3), LY(ay - 18), (9 - k) * ps, RGBA(150, 90, 230, 60 - k * 9));
         }
 
-    if (ev) {                                             /* aura da transformacao: cada personagem tem a sua */
+    if (ev && !p->morte) {                                /* aura da transformacao: cada personagem tem a sua */
         int ar, ag, ab;
         float bate = sinf(quadro * 0.22f) * 6, gira = quadro * 0.09f;
         tema(tipo, ev, &ar, &ag, &ab);

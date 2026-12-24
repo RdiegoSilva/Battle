@@ -9,6 +9,7 @@ static float camx = 320, camy = 240, cz = 1;   /* camera; (320,240,1) = tela */
 #define PX(x) (((x) - camx) * cz + 320 + ox)
 #define PY(y) (((y) - camy) * cz + 240 + oy)
 static struct { float x, y, vx, vy; int vida; } fa[48];
+static struct { float x, y, w; } poca_morte[2];
 
 static void tex_init(GSTEXTURE *t, int w, int h, u32 *pix)
 {
@@ -76,7 +77,7 @@ static void circ(float x, float y, float r, u64 c)
     static const float uy[24] = {0,.259f,.5f,.707f,.866f,.966f,1,.966f,.866f,.707f,.5f,.259f,0,-.259f,-.5f,-.707f,-.866f,-.966f,-1,-.966f,-.866f,-.707f,-.5f,-.259f};
     int i, step = r * cz > 40 ? 1 : r * cz > 12 ? 2 : r * cz > 4 ? 3 : 4;
     float px = r, py = 0;
-    if (girando) girar(&x, &y);
+    /* nao girar aqui: tri() ja gira os vertices (girar 2x soltava cabeca e juntas) */
     for (i = step; i <= 24; i += step) {
         int q = i % 24;                 /* i & 23 deixava uma fatia faltando */
         float nx = ux[q] * r, ny = uy[q] * r;
@@ -137,16 +138,30 @@ static void titulo(float x0, float y0, float t, u64 c)
 /* queda: acelera como gravidade, bate no chao, quica de leve e fica caido */
 static void morrendo(Fighter *p, int i, float x, float pe)
 {
-    int t = p->morte, k;
+    int t = p->morte, k, fera = kit[i] == LOBO && p->evo;
+    float tam = p->evo == 2 ? (fera ? 1.45f : 1.3f) : p->evo ? 1.2f : 1.0f;
     float q = fminf(t / 34.0f, 1.0f), a, impacto = t - 34;
     q *= q;
     if (impacto > 0 && impacto < 16) q -= sinf(impacto / 16.0f * 3.1416f) * 0.09f;
-    a = -p->face * 1.5708f * q;                      /* tomba de costas */
-    if (p->ground && impacto > 0) {                  /* poca cresce devagar */
-        float w = fminf(impacto * 0.5f, 26);
-        rect(x - p->face * 34 - w / 2, pe - 2, w, 4, RGBA(120, 8, 12, 105));
+    a = -p->face * (fera ? 3.1416f : 1.5708f) * q;   /* tomba de costas; a fera vira de barriga */
+    if (p->ground && impacto > 0) {                  /* poca cresce devagar, sem passar da beirada */
+        float w = fminf(6 + impacto * 0.4f, 38), cx = x - p->face * (fera ? 8 : 30);
+        float e = cx - w, d = cx + w;
+        for (k = 0; k < NPLAT; k++)
+            if (fabsf(plat[fase][k][2] - pe) < 1 && x + W / 2 > plat[fase][k][0] && x - W / 2 < plat[fase][k][1]) {
+                e = fmaxf(e, plat[fase][k][0]);
+                d = fminf(d, plat[fase][k][1]);
+                break;
+            }
+        if (d > e) {
+            float m = (e + d) / 2, r = (d - e) / 2;
+            elipse(m, pe + 1, r, 2 + r * 0.11f, RGBA(90, 0, 8, 120));
+            elipse(m - r * 0.15f, pe + 0.5f, r * 0.65f, 1.5f + r * 0.06f, RGBA(160, 6, 14, 120));
+            elipse(m - r * 0.4f, pe, r * 0.18f, 1.0f, RGBA(255, 120, 120, 60));   /* reflexo */
+            poca_morte[i].x = m; poca_morte[i].y = pe; poca_morte[i].w = r;
+        }
     }
-    gcos = cosf(a); gsen = sinf(a); gpx = x; gpy = pe; gsobe = 9 * q;
+    gcos = cosf(a); gsen = sinf(a); gpx = x; gpy = pe; gsobe = (fera ? 44 : 9) * tam * q;
     girando = 1;
     boneco(p, i, x, pe, 1.0f);
     girando = 0;
@@ -196,30 +211,93 @@ static void aura3(int i, float x, float pe, int frente)
 /* impactos e poeira: so visual, detectados pela mudanca de vida e de chao */
 static struct { float x, y; int t, tipo; } fx[16];
 static int hp_ant[2] = { 100, 100 }, chao_ant[2] = { 1, 1 };
-static struct { float x, y; int t; } mancha[24];
-static int prox_mancha = 0;
-static void sujar_chao(float x, float y)                /* sangue no piso abaixo do golpe */
+/* ---------- sangue: gotas com gravidade que viram manchas no piso ---------- */
+#define NGOTA 96
+#define NMANCHA 32
+static struct { float x, y, vx, vy, r; int vida; } gota[NGOTA];
+static struct { float x, y, w; int t; } mancha[NMANCHA];
+static int prox_gota = 0, prox_mancha = 0;
+static unsigned int semente_sangue = 7;
+static float acaso(float a, float b)
 {
-    float chao = 1000;
+    semente_sangue = semente_sangue * 1103515245u + 12345u;
+    return a + (b - a) * ((semente_sangue >> 16) & 1023) / 1023.0f;
+}
+static void nova_gota(float x, float y, float vx, float vy, float r)
+{
+    gota[prox_gota].x = x;   gota[prox_gota].y = y;
+    gota[prox_gota].vx = vx; gota[prox_gota].vy = vy;
+    gota[prox_gota].r = r;   gota[prox_gota].vida = 90;
+    prox_gota = (prox_gota + 1) % NGOTA;
+}
+static void jorrar(float x, float y, float lado, int n, float forca)
+{
     int k;
-    for (k = 0; k < NPLAT; k++)
-        if (x > plat[fase][k][0] + 8 && x < plat[fase][k][1] - 8 && plat[fase][k][2] >= y &&
-            plat[fase][k][2] < chao) chao = plat[fase][k][2];
-    if (chao == 1000) return;
-    mancha[prox_mancha].x = x; mancha[prox_mancha].y = chao; mancha[prox_mancha].t = 600;
-    prox_mancha = (prox_mancha + 1) % 24;
+    for (k = 0; k < n; k++)
+        nova_gota(x, y, lado * acaso(0.6f, 4.5f) * forca + acaso(-0.8f, 0.8f),
+                  acaso(-5.5f, 0.5f) * forca, acaso(1.1f, 2.8f));
+}
+static void nova_mancha(float x, float y, float w)
+{
+    int k;
+    for (k = 0; k < NMANCHA; k++)           /* gotas proximas se juntam numa poca */
+        if (mancha[k].t && mancha[k].y == y && fabsf(mancha[k].x - x) < mancha[k].w + 3) {
+            mancha[k].w = fminf(mancha[k].w + w * 0.2f, fmaxf(mancha[k].w, 18));
+            mancha[k].t = 900;
+            return;
+        }
+    mancha[prox_mancha].x = x; mancha[prox_mancha].y = y;
+    mancha[prox_mancha].w = w; mancha[prox_mancha].t = 900;
+    prox_mancha = (prox_mancha + 1) % NMANCHA;
+}
+static void limpar_sangue(void)
+{
+    memset(gota, 0, sizeof gota);
+    memset(mancha, 0, sizeof mancha);
+    memset(poca_morte, 0, sizeof poca_morte);
 }
 static void desenhar_manchas(void)
 {
     int k;
-    for (k = 0; k < 24; k++)
+    for (k = 0; k < NMANCHA; k++)
         if (mancha[k].t) {
-            float x = mancha[k].x, y = mancha[k].y, w = 7 + k % 4 * 3;
-            int a = mancha[k].t > 100 ? 105 : mancha[k].t;
-            rect(x - w, y - 1, w * 2, 3, RGBA(110, 0, 8, a));
-            circ(x + w + 5, y + 1, 2, RGBA(110, 0, 8, a));
+            float x = mancha[k].x, y = mancha[k].y, w = mancha[k].w;
+            int a = mancha[k].t > 110 ? 110 : mancha[k].t;
+            elipse(x, y + 0.5f, w, 1.5f + w * 0.12f, RGBA(95, 0, 8, a));
+            elipse(x - w * 0.2f, y, w * 0.5f, 1.0f + w * 0.06f, RGBA(165, 8, 16, a));
+            if (k & 1) circ(x + w + 3, y + 1, 1.5f, RGBA(95, 0, 8, a));
             if (!pausado) mancha[k].t--;
         }
+}
+static void desenhar_gotas(void)            /* move, desenha e gruda no piso */
+{
+    int k, j;
+    for (k = 0; k < NGOTA; k++) {
+        float x, y, vx, vy, r;
+        if (!gota[k].vida) continue;
+        if (!pausado) {
+            float antes = gota[k].y;
+            gota[k].vy += 0.32f;
+            gota[k].vx *= 0.98f;
+            gota[k].x += gota[k].vx;
+            gota[k].y += gota[k].vy;
+            gota[k].vida--;
+            for (j = 0; j < NPLAT && gota[k].vy > 0; j++)
+                if (antes <= plat[fase][j][2] && gota[k].y >= plat[fase][j][2] &&
+                    gota[k].x > plat[fase][j][0] + 3 && gota[k].x < plat[fase][j][1] - 3) {
+                    nova_mancha(gota[k].x, plat[fase][j][2], gota[k].r * 2.2f);
+                    gota[k].vida = 0;
+                    break;
+                }
+            if (!gota[k].vida) continue;
+        }
+        x = gota[k].x; y = gota[k].y; vx = gota[k].vx; vy = gota[k].vy; r = gota[k].r;
+        {                                   /* rastro afinando atras da gota */
+            float l = fabsf(vx) + fabsf(vy) + 0.01f, nx = -vy / l * r, ny = vx / l * r;
+            tri(x + nx, y + ny, x - nx, y - ny, x - vx * 2.2f, y - vy * 2.2f, RGBA(125, 0, 10, 105));
+        }
+        circ(x, y, r, RGBA(175, 6, 18, 125));
+    }
 }
 static void novo_fx(float x, float y, int tipo)
 {
@@ -232,12 +310,29 @@ static void detectar_fx(void)
     int i;
     for (i = 0; i < 2; i++) {
         float x = f[i].x + W / 2;
-        if (hp_ant[i] - f[i].hp >= 3) {
+        int dano = hp_ant[i] - f[i].hp;
+        if (dano >= 3 || (dano > 0 && f[i].hp <= 0)) {
             float lado = f[!i].x < f[i].x ? 1 : -1;     /* espirra para longe do agressor */
-            novo_fx(x, f[i].y + H / 2 - 6, 1);
-            novo_fx(x, f[i].y + H / 2 - 10, lado > 0 ? 2 : 3);
-            sujar_chao(x + lado * 22, f[i].y + H / 2);
-            sujar_chao(x + lado * 40, f[i].y + H / 2);
+            float y = f[i].y + H / 2 - 8;
+            novo_fx(x, y + 2, 1);
+            novo_fx(x, y, lado > 0 ? 2 : 3);            /* nevoa */
+            jorrar(x, y, lado, dano >= 10 ? 22 : 8 + dano, dano >= 10 ? 1.15f : 0.9f);
+            jorrar(x, y, -lado, 4, 0.5f);
+            if (f[i].hp <= 0) {                         /* golpe fatal */
+                jorrar(x, y - 6, lado, 26, 1.35f);
+                jorrar(x, y - 6, -lado, 10, 0.9f);
+            }
+        }
+        if (!pausado) {
+            if (f[i].morte > 0 && f[i].morte < 45 && !(quadro % 3))     /* ferida jorrando */
+                jorrar(x - f[i].face * f[i].morte * 0.8f, f[i].y + H - 34 + fminf(f[i].morte, 34) * 0.7f,
+                       -f[i].face, 2, 0.55f);
+            else if (f[i].hp > 0 && f[i].hp < 30 && !(quadro % 16))     /* ferido pinga */
+                nova_gota(x + acaso(-7, 7), f[i].y + H / 2, f[i].vx * 0.2f, 0, 1.6f);
+        }
+        if (!f[i].morte && poca_morte[i].w > 0) {       /* a poca fica depois que renasce */
+            nova_mancha(poca_morte[i].x, poca_morte[i].y, poca_morte[i].w);
+            poca_morte[i].w = 0;
         }
         if (f[i].ground && !chao_ant[i]) novo_fx(x, f[i].y + H, 0);
         if (f[i].ground && fabsf(f[i].vx) > 2 && !(quadro % 9)) novo_fx(x - f[i].face * 10, f[i].y + H, 0);
@@ -254,14 +349,11 @@ static void desenhar_fx(void)
         if (!fx[k].tipo) {                              /* poeira */
             for (j = -1; j <= 1; j += 2)
                 circ(x + j * (6 + t * 1.4f), y - 3 - t * 0.3f, 3 + t * 0.35f, RGBA(215, 200, 175, 80 - t * 5));
-        } else if (fx[k].tipo >= 2) {                   /* sangue: gotas em arco */
+        } else if (fx[k].tipo >= 2) {                   /* nevoa vermelha */
             float lado = fx[k].tipo == 2 ? 1 : -1;
-            for (j = 0; j < 11; j++) {
-                float vx = lado * (1.0f + j % 5 * 0.8f), vy = -4.5f + j % 4 * 1.3f;
-                float gx = x + vx * t, gy = y + vy * t + 0.22f * t * t;
-                linha(gx - vx * 1.4f, gy - (vy + 0.44f * t) * 1.4f, gx, gy, 2, RGBA(150, 0, 10, 120));
-                circ(gx, gy, 1.5f + j % 3 * 0.6f, RGBA(170, 5, 15, 128 - t * 4));
-            }
+            for (j = 0; j < 4; j++)
+                circ(x + lado * t * (1.2f + j * 0.7f), y + (j - 1.5f) * t * 0.7f,
+                     3 + t * 0.5f + j % 2 * 2, RGBA(160, 0, 14, 64 - t * 4));
         } else {                                        /* impacto: clarao, anel e riscos */
             if (t < 6) circ(x, y, 22 - t * 2, RGBA(255, 250, 220, 110 - t * 16));
             for (j = 0; j < 8; j++) {
@@ -463,7 +555,7 @@ static void evolucao(int i)
     int nivel = p->evo + !depois;
     float x = p->x + W / 2, y = p->y + H / 2, pe = p->y + H, larg, d;
     int r, g, b;
-    tema(kit[i], p->evo + 1, &r, &g, &b);                /* a cor da transformacao que esta chegando */
+    tema(kit[i], nivel, &r, &g, &b);                     /* a cor da transformacao que esta chegando */
 
     larg = depois ? p->trans * 1.3f : t * 1.3f;     /* coluna de luz */
     for (k = 1; k <= 3; k++)
@@ -623,6 +715,7 @@ static void desenhar(void)
                   RGB(255, 230, 120));
             fa[i].x += fa[i].vx; fa[i].y += fa[i].vy;
         }
+    desenhar_gotas();
     desenhar_fx();
     for (i = 0; i < 2; i++) if (f[i].trans) evolucao(i);
     ox = oy = 0;

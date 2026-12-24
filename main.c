@@ -94,6 +94,7 @@ static void reiniciar(void)
     pausado = 0; pausa_item = 0;
     for (i = 0; i < 2; i++) { f[i].vidas = 3; f[i].barra = 0; f[i].evo = 0; f[i].super = 0; f[i].old = 0xFFFF; nascer(i); }
     for (i = 0; i < 48; i++) fa[i].vida = 0;
+    limpar_sangue();
     ia[0] = ia[1] = (IA){0};
     tremor = 0;
     camx = 640; camy = 260; cz = 0.7f;
@@ -352,7 +353,7 @@ static void atualizar(int i, int btn)
 
     if (p->agarra) {
         p->agarra--;
-        if (p->agarra >= 3 && p->agarra <= 8 && !o->preso && !o->trans && !o->dodge &&
+        if (p->agarra >= 3 && p->agarra <= 8 && !o->preso && !o->morte && !o->trans && !o->dodge &&
             (o->x - p->x) * p->face > -8 && (o->x - p->x) * p->face < 48 &&
             fabsf(o->y - p->y) < 24) {                  /* pegou (passa pela defesa) */
             p->agarra = 0; p->segura = 26;
@@ -530,7 +531,7 @@ static void atualizar(int i, int btn)
         if (p->soando && --p->soando == 12) {           /* a onda paralisa; defesa bloqueia */
             float frente = (o->x - p->x) * p->face;
             if (frente > -10 && frente < 340 && fabsf(o->y - p->y) < 50 &&
-                !o->dodge && !o->trans && !o->defendendo) {
+                !o->dodge && !o->trans && !o->morte && !o->defendendo) {
                 if (o->segura) { o->segura = 0; p->preso = 0; }
                 o->stun = o->paralisado = 130;
                 o->atk = o->agarra = o->dash = o->invoca = o->baixo = o->soando = 0;
