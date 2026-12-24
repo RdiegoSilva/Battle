@@ -22,7 +22,7 @@ typedef struct {
     int arma;                   /* o ataque atual e um tiro */
     int baixo;                  /* golpe para baixo no ar */
     int trans;                  /* transformando: nao leva dano */
-    struct { float x, y, vx, vy; int vida, peso; } bala[6];   /* peso: chumbos ou bola grande */
+    struct { float x, y, vx, vy; int vida, peso, teleg; } bala[6];   /* peso: chumbos ou bola grande */
     int defendendo; float guarda;       /* L1 */
     int combo, combo_t;                 /* 3 socos seguidos: o ultimo e forte */
     int agarra, segura, preso;          /* CIRCULO */
@@ -38,6 +38,8 @@ static Fighter f[2];
 static int vencedor = -1;
 enum { TELA_MENU, TELA_PREPARAR, TELA_CONTROLES, TELA_LUTA };
 enum { LUTADOR, COWBOY, COVEIRO, MECANICO, NKIT };
+/* O quarto lutador recebeu o visual do Chapolin; mantem o nome antigo para compatibilidade. */
+#define HEROI MECANICO
 static int tela = TELA_MENU, fase = 0, kit[2] = { LUTADOR, COWBOY };
 static int item = 0, linha_sel = 0, jogadores = 1;
 
