@@ -129,7 +129,7 @@ static int pensar(int eu)
                           (longe == PAD_RIGHT && p->x > max - 30)) && !a->saltar) {
             a->saltar = 34;
             b |= PAD_TRIANGLE;
-        } else if (fase == 1 && adx < 90 && p->ground && sorte(45) == 0)
+        } else if (fase != 0 && adx < 90 && p->ground && sorte(45) == 0)
             b |= PAD_TRIANGLE;                               /* foge para o outro andar */
     }
     if (a->saltar) {
@@ -141,13 +141,18 @@ static int pensar(int eu)
     if (kit[eu] == COVEIRO && p->evo == 2 && p->super >= 100 && !p->mordidas && pronto && !protegido && adx < 360 && fabsf(dy) < 30)
         b = (b & ~(PAD_LEFT | PAD_RIGHT)) | dir | PAD_R2;   /* chuva de morcegos */
 
+    if (kit[eu] == NINJA && pronto && !protegido) {
+        if (p->evo == 2 && p->super >= 100) b |= PAD_R2;
+        else if (p->evo && adx > 90 && adx < 300 && sorte(90) == 0) b |= PAD_CIRCLE;
+    }
+
     /* atira quando esta alinhada; a 12 so de perto */
     if (a->tiro) a->tiro--;
     float longe_max = kit[eu] == COVEIRO ? 170 : p->evo == 2 ? 230 : 420;
     float destino = p->x + (dx >= 0 ? 190 : -190);       /* onde o dash termina */
     if (kit[eu] != HEROI && pronto && !a->tiro && !protegido && adx > (kit[eu] == COVEIRO ? 50 : 90) && adx < longe_max &&
         fabsf(dy) < 26 && !a->saltar &&
-        (kit[eu] != COVEIRO || fase == 1 || (destino > 225 && destino < 1050))) {
+        (kit[eu] != COVEIRO || fase != 0 || (destino > 225 && destino < 1050))) {
         b = (b & ~(PAD_LEFT | PAD_RIGHT)) | dir | PAD_SQUARE;
         a->tiro = 140 + sorte(110);
     }

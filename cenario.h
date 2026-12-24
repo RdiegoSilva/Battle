@@ -1,4 +1,4 @@
-/* as duas fases: ceu (ilhas flutuantes) e faroeste (cidade) */
+/* as tres fases: ceu, faroeste e cemiterio */
 static void janela(float x, float y, int acesa)
 {
     u64 mad = RGB(75, 45, 28);
@@ -165,12 +165,124 @@ static void andar(float x1, float x2, float y)
         tri(x + 8, y + 15, x + 26, y + 15, x + 8, y + 30, RGB(85, 52, 32));
     }
 }
+static void caveira(float x, float y, float r)
+{
+    u64 osso = RGB(205, 200, 180), buraco = RGB(20, 12, 28);
+    circ(x, y, r, osso); rect(x - r * .6f, y + r * .5f, r * 1.2f, r * .7f, osso);
+    circ(x - r * .38f, y, r * .28f, buraco); circ(x + r * .38f, y, r * .28f, buraco);
+    tri(x, y + r * .25f, x - r * .16f, y + r * .55f, x + r * .16f, y + r * .55f, buraco);
+    rect(x - r * .15f, y + r * .8f, 1, r * .4f, buraco); rect(x + r * .2f, y + r * .8f, 1, r * .4f, buraco);
+}
+static void tumulo(float x, float y, float w, float h, int cruz)
+{
+    u64 borda = RGB(20, 16, 30), pedra = RGB(92, 94, 112), luz = RGB(135, 138, 158);
+    if (cruz) {
+        rect(x - 6, y - h - 2, 12, h + 2, borda); rect(x - w / 2 - 2, y - h + 10, w + 4, 13, borda);
+        rect(x - 4, y - h, 8, h, pedra); rect(x - w / 2, y - h + 12, w, 9, pedra);
+        rect(x - 4, y - h, 2, h, luz);
+        return;
+    }
+    circ(x, y - h + w / 2, w / 2 + 2, borda); rect(x - w / 2 - 2, y - h + w / 2, w + 4, h - w / 2, borda);
+    circ(x, y - h + w / 2, w / 2, pedra); rect(x - w / 2, y - h + w / 2, w, h - w / 2, pedra);
+    rect(x - w / 2, y - h + w / 2, 3, h - w / 2, luz);
+    rect(x - 2, y - h + 8, 4, 16, borda); rect(x - 7, y - h + 12, 14, 4, borda);        /* cruz */
+    linha(x + 3, y - h + 26, x + w / 2 - 3, y - h + 40, 1.5f, borda);                   /* rachadura */
+}
+static void corvo(float x, float y, int voando, int i)
+{
+    u64 pena = RGB(14, 10, 20);
+    float a = voando ? sinf(quadro * 0.25f + i * 2) * 8 : 0;
+    circ(x, y, 6, pena); circ(x + 6, y - 4, 4, pena);
+    tri(x + 9, y - 6, x + 16, y - 3, x + 9, y - 2, RGB(190, 150, 60));
+    tri(x - 4, y - 2, x - 15, y + 3, x - 3, y + 4, pena);                 /* cauda */
+    if (voando) tri(x - 6, y - 2, x + 4, y - 2, x - 5, y - 4 - a * 1.6f, pena);
+    else { rect(x - 1, y + 5, 1.5f, 5, pena); rect(x + 3, y + 5, 1.5f, 5, pena); }
+    if (voando || (quadro + i * 47) % 150 > 8) circ(x + 7, y - 5, 1.2f, RGB(255, 60, 40));
+}
+static void arvore(float x, float y)
+{
+    u64 c = RGB(16, 11, 24);
+    linha(x, y, x + 4, y - 90, 14, c); linha(x + 4, y - 90, x - 8, y - 150, 8, c);
+    linha(x + 2, y - 70, x - 45, y - 115, 6, c); linha(x - 45, y - 115, x - 52, y - 140, 3, c);
+    linha(x + 4, y - 95, x + 48, y - 130, 5, c); linha(x + 48, y - 130, x + 70, y - 128, 3, c);
+    linha(x - 8, y - 150, x + 12, y - 175, 3, c);
+}
+static void nevoa(float y, float vel, int alfa)
+{
+    int i;
+    for (i = 0; i < 11; i++) {
+        float x = fmodf(i * 140 + quadro * vel, 1540) - 130;
+        circ(x, y + sinf(quadro * 0.02f + i) * 5, 34 + i % 3 * 10, RGBA(150, 170, 200, alfa));
+    }
+}
+static void cemiterio(void)
+{
+    float sx = camx, sy = camy, sz = cz, x;
+    int i, raio = quadro % 420;
+    camx = 320; camy = 240; cz = 1;                              /* ceu preso na tela */
+    grad(0, 0, 640, 448, RGB(8, 8, 28), RGB(55, 35, 75));
+    for (i = 0; i < 40; i++)
+        rect((i * 157) % 640, (i * 89) % 220, 2, 2, RGBA(255, 255, 255, 50 + ((quadro / 8 + i) % 8) * 10));
+    circ(500, 95, 62, RGBA(180, 200, 255, 18)); circ(500, 95, 48, RGBA(200, 215, 255, 30));
+    circ(500, 95, 36, RGB(225, 230, 215));
+    circ(488, 85, 7, RGB(190, 195, 190)); circ(512, 107, 9, RGB(195, 200, 192)); circ(510, 80, 4, RGB(190, 195, 190));
+    if (raio < 6 || (raio > 10 && raio < 14)) {                  /* relampago */
+        rect(0, 0, 640, 448, RGBA(180, 190, 255, 45));
+        linha(150, 0, 128, 70, 3, RGB(235, 240, 255)); linha(128, 70, 150, 110, 3, RGB(235, 240, 255));
+        linha(150, 110, 132, 190, 2, RGB(235, 240, 255));
+    }
+    for (i = 0; i < 6; i++)                                      /* colinas */
+        tri(i * 130 - 120, 360, i * 130 + 20, 230 + (i % 3) * 25, i * 130 + 170, 360, RGB(24, 18, 45));
+    for (i = 0; i < 4; i++)                                      /* corvos no ceu */
+        corvo(fmodf(quadro * (0.7f + i * .15f) + i * 190, 720) - 40,
+              75 + i * 27 + sinf(quadro * 0.03f + i) * 10, 1, i);
+    camx = sx; camy = sy; cz = sz;
+
+    for (x = -90; x < MUNDO + 100; x += 36) {                    /* grade de ferro */
+        rect(x, 285, 4, 65, RGB(12, 9, 20));
+        tri(x - 3, 286, x + 2, 272, x + 7, 286, RGB(12, 9, 20));
+    }
+    rect(-100, 298, MUNDO + 200, 4, RGB(12, 9, 20));
+    arvore(90, 350); arvore(1190, 350); arvore(770, 350);
+    /* cripta ao centro */
+    rect(575, 260, 130, 90, RGB(52, 50, 72)); tri(563, 262, 640, 215, 717, 262, RGB(70, 66, 92));
+    rect(620, 295, 40, 55, RGB(12, 8, 20));
+    circ(640, 320, 15 + sinf(quadro * 0.06f) * 3, RGBA(120, 255, 140, 30));
+    caveira(640, 244, 9);
+    nevoa(335, 0.25f, 14);
+    grad(-100, 350, MUNDO + 200, 120, RGB(58, 52, 62), RGB(22, 18, 30));   /* terra */
+    rect(-100, 470, MUNDO + 200, 400, RGB(22, 18, 30));
+    rect(-100, 350, MUNDO + 200, 4, RGB(70, 105, 70));
+    for (i = 0; i < 12; i++)
+        tumulo(40 + i * 112 + (i % 3) * 14, 351, 28 + (i % 2) * 8, 44 + (i % 3) * 9, i % 3 == 1);
+    corvo(40, 298, 0, 1); corvo(712, 253, 0, 2); corvo(1055, 298, 0, 3);
+    for (i = 0; i < 14; i++)                                     /* caveiras e ossos */
+        caveira((i * 211) % MUNDO, 368 + (i * 37) % 60, 5 + i % 3);
+    for (i = 0; i < 5; i++) {                                    /* almas penadas */
+        float ax = 130 + i * 260 + sinf(quadro * 0.015f + i) * 50;
+        float ay = 290 - fmodf(quadro * 0.4f + i * 53, 150);
+        circ(ax, ay, 11, RGBA(120, 255, 190, 20)); circ(ax, ay, 4, RGBA(210, 255, 230, 90));
+        circ(ax - sinf(quadro * 0.1f + i) * 4, ay + 9, 2.5f, RGBA(150, 255, 200, 50));
+    }
+    nevoa(420, -0.4f, 18);
+}
+static void laje(float x1, float x2, float y)                     /* plataforma de pedra */
+{
+    float x;
+    rect(x1 - 2, y - 2, x2 - x1 + 4, 18, RGB(20, 16, 30));
+    grad(x1, y, x2 - x1, 14, RGB(125, 128, 148), RGB(62, 60, 82));
+    rect(x1, y, x2 - x1, 3, RGB(105, 150, 100));
+    for (x = x1 + 30; x < x2 - 5; x += 30) rect(x, y + 4, 2, 10, RGB(45, 42, 62));
+    for (x = x1 + 10; x < x2; x += 45) linha(x, y + 14, x + sinf(quadro * 0.04f + x) * 4, y + 30, 2, RGB(60, 100, 65));
+    caveira(x1 + 14, y + 22, 6); caveira(x2 - 14, y + 22, 6);
+}
 static void cenario(void)
 {
     u64 tc = GS_SETREG_RGBAQ(0x80, 0x80, 0x80, 0x80, 0);
     int i, k;
     float sx = camx, sy = camy, sz = cz, topo;
     if (fase == 1) { faroeste(); return; }
+    if (fase == 2) { cemiterio(); return; }
     topo = fminf(fmaxf(-26 - (camy - 240) * 0.1f, -52), 0);
     camx = 320; camy = 240; cz = 1;                /* o ceu fica preso na tela */
     pano(&tfundo, topo);

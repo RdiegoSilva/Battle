@@ -40,14 +40,29 @@ static void faiscas(float x, float y)
         }
     tremor = 10;
 }
+static int girando = 0;                 /* gira o corpo em volta dos pes */
+static float gcos, gsen, gpx, gpy, gsobe;
+static void girar(float *x, float *y)
+{
+    float dx = *x - gpx, dy = *y - gpy;
+    *x = gpx + dx * gcos - dy * gsen;
+    *y = gpy + dx * gsen + dy * gcos - gsobe;
+}
+static void tri(float ax, float ay, float bx, float by, float cx, float cy, u64 c);
 static void rect(float x, float y, float w, float h, u64 c)
 {
+    if (girando) {
+        tri(x, y, x + w, y, x, y + h, c);
+        tri(x + w, y, x, y + h, x + w, y + h, c);
+        return;
+    }
     float a = PX(x), b = PY(y), d = PX(x + w), e = PY(y + h);
     if (d < 0 || a > 640 || e < 0 || b > 448) return;
     gsKit_prim_sprite(gs, a, b, d, e, 1, c);
 }
 static void tri(float ax, float ay, float bx, float by, float cx, float cy, u64 c)
 {
+    if (girando) { girar(&ax, &ay); girar(&bx, &by); girar(&cx, &cy); }
     ax = PX(ax); bx = PX(bx); cx = PX(cx);
     ay = PY(ay); by = PY(by); cy = PY(cy);
     if ((ax < 0 && bx < 0 && cx < 0) || (ax > 640 && bx > 640 && cx > 640) ||
@@ -61,6 +76,7 @@ static void circ(float x, float y, float r, u64 c)
     static const float uy[24] = {0,.259f,.5f,.707f,.866f,.966f,1,.966f,.866f,.707f,.5f,.259f,0,-.259f,-.5f,-.707f,-.866f,-.966f,-1,-.966f,-.866f,-.707f,-.5f,-.259f};
     int i, step = r * cz > 14 ? 1 : r * cz > 3 ? 2 : 4;
     float px = r, py = 0;
+    if (girando) girar(&x, &y);
     for (i = step; i <= 24; i += step) {
         int q = i & 23;
         float nx = ux[q] * r, ny = uy[q] * r;
@@ -111,6 +127,29 @@ static void titulo(float x0, float y0, float t, u64 c)
 
 #include "cenario.h"
 #include "personagem.h"
+/* queda: acelera como gravidade, bate no chao, quica de leve e fica caido */
+static void morrendo(Fighter *p, int i, float x, float pe)
+{
+    int t = p->morte, k;
+    float q = fminf(t / 34.0f, 1.0f), a, impacto = t - 34;
+    q *= q;
+    if (impacto > 0 && impacto < 16) q -= sinf(impacto / 16.0f * 3.1416f) * 0.09f;
+    a = -p->face * 1.5708f * q;                      /* tomba de costas */
+    if (p->ground && impacto > 0) {                  /* poca cresce devagar */
+        float w = fminf(impacto * 0.5f, 26);
+        rect(x - p->face * 34 - w / 2, pe - 2, w, 4, RGBA(120, 8, 12, 105));
+    }
+    gcos = cosf(a); gsen = sinf(a); gpx = x; gpy = pe; gsobe = 9 * q;
+    girando = 1;
+    boneco(p, i, x, pe, 1.0f);
+    girando = 0;
+    if (p->ground && impacto > 0 && impacto < 24)    /* poeira do impacto */
+        for (k = 0; k < 8; k++) {
+            float lado = (k & 1) ? 1 : -1, d = 8 + (k / 2) * 11 + impacto * 0.8f;
+            circ(x - p->face * 25 + lado * d, pe - 3 - impacto * (k % 3) * 0.3f,
+                 3 + impacto * 0.2f, RGBA(190, 165, 140, (int)(90 - impacto * 3.5f)));
+        }
+}
 static void lutador(Fighter *p, int i)
 {
     float x = p->x + W / 2, pe = p->y + H;
@@ -119,44 +158,98 @@ static void lutador(Fighter *p, int i)
         rect(x - 13, pe - 2, 26, 4, RGBA(0, 0, 0, 55));
     }
     if ((p->dodge & 4) && !p->trans) return;            /* pisca ao esquivar */
+    if (p->morte) { morrendo(p, i, x, pe); return; }
+    if (kit[i] == NINJA && p->evo == 2) {             /* clone de sombra */
+        sombra = 1;
+        boneco(p, i, x - p->face * 34, pe, 1.0f);
+        sombra = 0;
+    }
     boneco(p, i, x, pe, 1.0f);
 }
 #define TINTA_HUD RGB(22, 14, 30)
+/* icones do HUD, centrados em (x,y) */
+static void ic_coracao(float x, float y, u64 c)
+{
+    circ(x - 3, y - 2, 4, c); circ(x + 3, y - 2, 4, c);
+    tri(x - 7, y - 1, x + 7, y - 1, x, y + 7, c);
+}
+static void ic_vida(float x, float y)        /* cruz: saude */
+{
+    rect(x - 7, y - 7, 14, 14, RGB(235, 235, 240));
+    rect(x - 2, y - 5, 4, 10, RGB(220, 40, 45)); rect(x - 5, y - 2, 10, 4, RGB(220, 40, 45));
+}
+static void ic_raio(float x, float y, u64 c)  /* transformacao */
+{
+    tri(x + 2, y - 8, x - 5, y + 2, x + 1, y + 1, c);
+    tri(x - 2, y + 8, x + 5, y - 2, x - 1, y - 1, c);
+}
+static void ic_escudo(float x, float y, u64 c)
+{
+    rect(x - 6, y - 6, 12, 6, c);
+    tri(x - 6, y, x + 6, y, x, y + 7, c);
+}
+static void ic_estrela(float x, float y, u64 c)
+{
+    int k;
+    for (k = 0; k < 5; k++) {
+        float a = -1.5708f + k * 1.2566f;
+        tri(x + cosf(a) * 8, y + sinf(a) * 8, x + cosf(a + 1.5708f) * 3, y + sinf(a + 1.5708f) * 3,
+            x + cosf(a - 1.5708f) * 3, y + sinf(a - 1.5708f) * 3, c);
+    }
+}
+static void barra_hud(float x, float y, float w, float h, float v, u64 c)
+{
+    v = fminf(fmaxf(v, 0), 1);
+    rect(x - 2, y - 2, w + 4, h + 4, TINTA_HUD);
+    rect(x, y, w, h, RGB(55, 55, 70));
+    rect(x, y, w * v, h, c);
+    rect(x, y, w * v, h * 0.3f, RGBA(255, 255, 255, 40));      /* brilho */
+}
 static void painel(Fighter *p, int i)
 {
-    float x = i ? 400 : 40;
+    float x = i ? 380 : 30;
     u64 cor = i ? RGB(60, 130, 255) : RGB(240, 75, 60);
-    int k, cheio = (p->evo == 2 ? 100 : p->barra) / 5;
-    int quente = p->hp * 255 / 100;
+    int k, hp = p->hp, n = 0, humano = i == 0 || jogadores == 2;
+    float energia = p->evo == 2 ? 1.0f : p->barra / 100.0f;
+    char num[4];
 
-    grad(x, 366, 200, 66, RGBA(10, 10, 30, 110), RGBA(10, 10, 30, 70));
-    rect(x, 366, 200, 3, cor);
-    rect(x + 6, 373, 54, 54, TINTA_HUD);                /* retrato quadrado */
-    rect(x + 8, 375, 50, 50, cor);
-    grad(x + 11, 378, 44, 44, RGB(60, 50, 90), RGB(30, 24, 50));
-    retrato(x + 33, 405, 1.15f, kit[i], i, p->evo);
-    rect(x + 46, 413, 14, 15, TINTA_HUD);                /* forma atual */
-    texto(p->evo == 2 ? "3" : p->evo ? "2" : "1", x + 50, 415.5f, 2,
+    grad(x, 348, 230, 86, RGBA(10, 10, 30, 110), RGBA(10, 10, 30, 80));
+    rect(x, 348, 230, 3, cor);
+    rect(x + 5, 355, 54, 54, TINTA_HUD);                /* retrato */
+    rect(x + 7, 357, 50, 50, cor);
+    grad(x + 10, 360, 44, 44, RGB(60, 50, 90), RGB(30, 24, 50));
+    retrato(x + 32, 387, 1.15f, kit[i], i, p->evo);
+    rect(x + 45, 395, 14, 15, TINTA_HUD);               /* forma atual */
+    texto(p->evo == 2 ? "3" : p->evo ? "2" : "1", x + 49, 397.5f, 2,
           p->evo == 2 ? RGB(130, 240, 255) : p->evo ? RGB(255, 205, 50) : RGB(255, 255, 255));
-    if (p->barra >= 100 && p->evo < 2 && (quadro & 16) && (i == 0 || jogadores == 2) && !p->trans)
-        texto("APERTE R1", x + 68, 351, 3, RGB(255, 230, 90));
-    if (kit[i] == COVEIRO || kit[i] == HEROI) {      /* barra do super */
-        rect(x + 68, 426, 119, 4, RGB(55, 55, 70));
-        rect(x + 68, 426, p->super * 1.19f, 4, RGB(185, 100, 255));
-        if (p->super >= 100 && (quadro & 16) && (i == 0 || jogadores == 2))
-            texto(kit[i] == COVEIRO ? "R2 SUPER" : "R2 GRITO", x + 68, 337, 3, RGB(215, 160, 255));
+    for (k = 0; k < 3; k++)                             /* coracoes: vidas */
+        ic_coracao(x + 14 + k * 18, 421, k < p->vidas ? RGB(240, 50, 65) : RGB(70, 60, 80));
+
+    ic_vida(x + 73, 364);
+    barra_hud(x + 86, 358, 98, 12, hp / 100.0f, hp > 30 ? RGB(80, 220, 90) : RGB(235, 60, 50));
+    if (hp >= 100) num[n++] = '1';
+    if (hp >= 10) num[n++] = '0' + hp / 10 % 10;
+    num[n++] = '0' + hp % 10;
+    num[n] = 0;
+    texto(num, x + 190, 357, 2, RGB(255, 255, 255));
+
+    ic_raio(x + 73, 383, RGB(255, 210, 40));
+    barra_hud(x + 86, 379, 98, 9, energia,
+              p->barra >= 100 && (quadro & 8) ? RGB(255, 255, 255) : RGB(255, 200, 40));
+    ic_escudo(x + 73, 400, RGB(110, 200, 255));
+    barra_hud(x + 86, 397, 98, 7, p->guarda / 100.0f, RGB(90, 180, 255));
+    if (kit[i] == COVEIRO || kit[i] == HEROI || kit[i] == NINJA) {   /* super */
+        ic_estrela(x + 73, 418, RGB(200, 130, 255));
+        barra_hud(x + 86, 415, 98, 7, p->super / 100.0f, RGB(185, 100, 255));
+        if (p->evo == 2 && p->super >= 100 && (quadro & 16) && humano)  /* so na forma 3 */
+            {
+            if (kit[i] == COVEIRO) texto("R2 SUPER", x + 68, 325, 3, RGB(215, 160, 255));
+            else if (kit[i] == NINJA) texto("R2 CORTES", x + 68, 325, 3, RGB(215, 160, 255));
+            else texto("R2 CORNETA PARALISADORA", x, 328, 1.8f, RGB(215, 160, 255));
+        }
     }
-    numero(p->hp, x + 68, 376, RGB(255, quente, quente));
-    rect(x + 68, 406, 119, 5, RGB(55, 55, 70));   /* barra de vida */
-    rect(x + 68, 406, p->hp * 1.19f, 5, p->hp > 30 ? RGB(80, 220, 90) : RGB(235, 60, 50));
-    for (k = 0; k < p->vidas; k++) {            /* coracoes */
-        float hx = x + 140 + k * 19;
-        circ(hx - 3, 384, 4, cor); circ(hx + 3, 384, 4, cor);
-        tri(hx - 7, 385, hx + 7, 385, hx, 394, cor);
-    }
-    for (k = 0; k < 20; k++)
-        rect(x + 68 + k * 6, 414, 5, 10, k >= cheio ? RGB(55, 55, 70) :
-             (p->barra >= 100 && (quadro & 8)) ? RGB(255, 255, 255) : RGB(255, 200, 40));
+    if (p->barra >= 100 && p->evo < 2 && (quadro & 16) && humano && !p->trans)
+        texto("APERTE R1", x + 68, 325, 3, RGB(255, 230, 90));
 }
 static void camera_tela(void) { camx = 320; camy = 240; cz = 1; }
 
@@ -222,6 +315,7 @@ static void evolucao(int i)
         escrito_mundo(nivel == 2 ? "FORMA 3" : "FORMA 2", x, pe - 98, 3, RGB(r, g, b));
         escrito_mundo(kit[i] == COWBOY ? (nivel == 2 ? "CALIBRE 12" : "RAJADA DE 3")
                       : kit[i] == COVEIRO ? (nivel == 2 ? "MAIS MORCEGOS" : "DASH RAPIDO")
+                      : kit[i] == NINJA ? (nivel == 2 ? "CLONE SOMBRA" : "TELEPORTE")
                       : kit[i] == HEROI ? (nivel == 2 ? "MARRETA MESTRA" : "MAIS ALCANCE")
                                       : (nivel == 2 ? "SUPER PODER" : "BOLA TELEGUIADA"), x, pe - 80, 2,
                       RGB(255, 255, 255));
@@ -255,18 +349,24 @@ static void desenhar(void)
     for (i = 0; i < NPLAT; i++) {
         const float *pl = plat[fase][i];
         if (fase == 1) { if (i) andar(pl[0], pl[1], pl[2]); }
+        else if (fase == 2) { if (i) laje(pl[0], pl[1], pl[2]); }
         else ilha(pl[0], pl[1], pl[2], i ? 40 : 110);
     }
     for (i = 0; i < 2; i++) lutador(&f[i], i);
     for (i = 0; i < 2; i++) {                           /* marca de quem e quem */
         float x = f[i].x + W / 2, y = f[i].y - 30 - f[i].evo * 6;
-        if (!f[i].trans)
+        if (!f[i].trans && !f[i].morte)
             tri(x - 6, y, x + 6, y, x, y + 7, i ? RGB(60, 140, 255) : RGB(240, 75, 60));
         for (k = 0; k < 6; k++)
             if (f[i].bala[k].vida) {
                 float bx = f[i].bala[k].x, by = f[i].bala[k].y;
                 float vx = f[i].bala[k].vx, vy = f[i].bala[k].vy;
-                if (kit[i] == COWBOY) {
+                if (kit[i] == NINJA) {                  /* shuriken girando */
+                    float an = quadro * 0.5f, c = cosf(an) * 8, s = sinf(an) * 8;
+                    linha(bx - c, by - s, bx + c, by + s, 3, RGB(190, 195, 215));
+                    linha(bx + s, by - c, bx - s, by + c, 3, RGB(190, 195, 215));
+                    circ(bx, by, 2, TINTA_HUD);
+                } else if (kit[i] == COWBOY) {
                     linha(bx - vx * 2, by - vy * 2, bx, by, 3, RGBA(255, 240, 180, 70));
                     circ(bx, by, f[i].evo == 2 ? 3 : 4, RGB(255, 230, 90));
                 } else if (kit[i] == LUTADOR) {         /* poder de energia */
@@ -290,6 +390,12 @@ static void desenhar(void)
                 morcego(mx, my, quadro * 0.6f + k, i);
             }
         }
+        if (f[i].cortes) {                              /* super do ninja: cortes */
+            float x = f[!i].x + W / 2, y = f[!i].y + H / 2;
+            float an = (f[i].cortes / 9) * 2.1f, dx = cosf(an) * 150, dy = sinf(an) * 90;
+            linha(x - dx, y - dy, x + dx, y + dy, 9, RGBA(120, 255, 220, 60));
+            linha(x - dx, y - dy, x + dx, y + dy, 2.5f, RGB(255, 255, 255));
+        }
         if (f[i].soando && f[i].soando <= 16) {         /* ondas do megafone */
             float x = f[i].x + W / 2 + f[i].face * 30, y = f[i].y + 14;
             for (k = 0; k < 3; k++) {
@@ -306,16 +412,6 @@ static void desenhar(void)
                 circ(f[i].x + W / 2 + cosf(a) * 18, f[i].y - 8 + sinf(a) * 6, 3,
                      RGB(140, 250, 230));
             }
-        if (f[i].defendendo) {                          /* escudo: encolhe com a guarda */
-            float r = 16 + f[i].guarda * 0.2f, x = f[i].x + W / 2, y = f[i].y + H / 2 - 4;
-            u64 c = i ? RGBA(90, 180, 255, 55) : RGBA(255, 110, 90, 55);
-            circ(x, y, r, c);
-            for (k = 0; k < 24; k++) {
-                float a = k * 0.2618f;
-                linha(x + cosf(a) * r, y + sinf(a) * r, x + cosf(a + .262f) * r,
-                      y + sinf(a + .262f) * r, 2, RGBA(235, 250, 255, 110));
-            }
-        }
     }
     for (i = 0; i < 48; i++)
         if (fa[i].vida) {
@@ -337,14 +433,13 @@ static void desenhar(void)
                 circ(ax, ay, 10, i ? RGB(60, 140, 255) : RGB(240, 75, 60));
             }
         }
-        titulo(254, 16, 6, RGB(40, 15, 35));
-        titulo(251, 13, 6, RGB(255, 205, 50));
         for (i = 0; i < 2; i++) painel(&f[i], i);
         if (vencedor >= 0) {
             rect(0, 0, 640, 448, RGBA(0, 0, 0, 70));
             {   /* mostra o nome de quem venceu, sobre uma faixa da cor do time */
                 static const char *vence[NKIT] = { "LUTADOR VENCEU", "COWBOY VENCEU",
-                                                   "VAMPIRO VENCEU", "CHAPOLIN VENCEU" };
+                                                   "VAMPIRO VENCEU", "CHAPOLIN VENCEU",
+                                                   "NINJA VENCEU" };
                 const char *s = vence[kit[vencedor]];
                 float tx = 320 - (strlen(s) * 6 - 0.3f) * 5 / 2;
                 rect(0, 72, 640, 52, vencedor ? RGBA(40, 90, 200, 90) : RGBA(200, 50, 45, 90));
