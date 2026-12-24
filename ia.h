@@ -138,7 +138,7 @@ static int pensar(int eu)
         if (a->saltar == 20) b |= PAD_TRIANGLE;              /* pulo duplo */
     }
 
-    if (kit[eu] == COVEIRO && p->super >= 100 && !p->mordidas && pronto && !protegido && adx < 360 && fabsf(dy) < 30)
+    if (kit[eu] == COVEIRO && p->evo == 2 && p->super >= 100 && !p->mordidas && pronto && !protegido && adx < 360 && fabsf(dy) < 30)
         b = (b & ~(PAD_LEFT | PAD_RIGHT)) | dir | PAD_R2;   /* chuva de morcegos */
 
     /* atira quando esta alinhada; a 12 so de perto */
@@ -153,7 +153,7 @@ static int pensar(int eu)
     }
 
     if (kit[eu] == HEROI && pronto && !protegido && fabsf(dy) < 30) {
-        if (p->super >= 100 && adx > 40 && adx < 180)
+        if (p->evo == 2 && p->super >= 100 && adx > 40 && adx < 180)
             b = (b & ~(PAD_LEFT | PAD_RIGHT)) | dir | PAD_R2;
         else if (adx < 70 && !a->tiro) {
             b = (b & ~(PAD_LEFT | PAD_RIGHT)) | dir | PAD_SQUARE;

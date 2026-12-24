@@ -42,6 +42,7 @@ enum { LUTADOR, COWBOY, COVEIRO, MECANICO, NKIT };
 #define HEROI MECANICO
 static int tela = TELA_MENU, fase = 0, kit[2] = { LUTADOR, COWBOY };
 static int item = 0, linha_sel = 0, jogadores = 1;
+static int pausado = 0, pausa_item = 0, start_ant = 0;
 
 /* o mundo tem 1280 de largura: o dobro da tela */
 #define MUNDO 1280
@@ -80,6 +81,7 @@ static void nascer(int i)
 static void reiniciar(void)
 {
     int i;
+    pausado = 0; pausa_item = 0;
     for (i = 0; i < 2; i++) { f[i].vidas = 3; f[i].barra = 0; f[i].evo = 0; f[i].super = 0; f[i].old = 0xFFFF; nascer(i); }
     for (i = 0; i < 48; i++) fa[i].vida = 0;
     ia[0] = ia[1] = (IA){0};
@@ -277,9 +279,9 @@ static void atualizar(int i, int btn)
         } else if (!p->cool && p->ground && (novo & PAD_CIRCLE)) {  /* agarrar */
             p->agarra = 14; p->cool = 36; p->atk = 0;
         }
-        if ((novo & PAD_R2) && kit[i] == COVEIRO && p->super >= 100 && !p->mordidas && !p->atk)
+        if ((novo & PAD_R2) && p->evo == 2 && kit[i] == COVEIRO && p->super >= 100 && !p->mordidas && !p->atk)
             chuva(p);
-        if ((novo & PAD_R2) && kit[i] == MECANICO && p->super >= 100 && !p->atk) {
+        if ((novo & PAD_R2) && p->evo == 2 && kit[i] == MECANICO && p->super >= 100 && !p->atk) {
             p->super = 0; p->soando = p->invoca = 24; p->cool = 30;
         }
         if ((novo & PAD_R1) && p->barra >= 100 && p->evo < 2) {
@@ -470,22 +472,35 @@ int main(void)
         if (b[0] < 0) b[0] = 0;
 
         if (tela != TELA_LUTA) {
+            start_ant = (b[0] & PAD_START) != 0;
             menu_atualizar(b[0], b[1] < 0 ? 0 : b[1]);
         } else {
-            if (jogadores == 1) b[1] = cpu(1);
-            else if (b[1] < 0) b[1] = 0;
-            if ((b[0] | b[1]) & PAD_SELECT) {
-                tela = TELA_MENU;
-                menu_soltar();
-            } else if (vencedor >= 0) {
-                if ((b[0] | b[1]) & PAD_START) reiniciar();
-            } else {
-                vez ^= 1;          /* alterna quem age primeiro: golpes ao mesmo tempo */
-                for (i = 0; i < 2; i++)
-                    if (vencedor < 0) atualizar(i ^ vez, b[i ^ vez]);
+            int start_novo = (b[0] & PAD_START) && !start_ant;
+            start_ant = (b[0] & PAD_START) != 0;
+            if (start_novo) pausado = !pausado;
+            if (pausado) {
+                if (b[0] & PAD_UP) pausa_item = (pausa_item + 2) % 3;
+                if (b[0] & PAD_DOWN) pausa_item = (pausa_item + 1) % 3;
+                if (b[0] & PAD_CROSS) {
+                    if (pausa_item == 0) pausado = 0;
+                    else if (pausa_item == 1) reiniciar();
+                    else { pausado = 0; tela = TELA_MENU; menu_soltar(); }
+                }
+            } else if (!start_novo) {
+                if (jogadores == 1) b[1] = cpu(1);
+                else if (b[1] < 0) b[1] = 0;
+                if ((b[0] | b[1]) & PAD_SELECT) {
+                    tela = TELA_MENU; menu_soltar();
+                } else if (vencedor >= 0) {
+                    if ((b[0] | b[1]) & PAD_START) reiniciar();
+                } else {
+                    vez ^= 1;
+                    for (i = 0; i < 2; i++)
+                        if (vencedor < 0) atualizar(i ^ vez, b[i ^ vez]);
+                }
             }
         }
-        if (tela == TELA_LUTA) desenhar();
+        if (tela == TELA_LUTA) { desenhar(); if (pausado) pausa_desenhar(); }
         else menu_desenhar();
         gsKit_queue_exec(gs);
         gsKit_sync_flip(gs);

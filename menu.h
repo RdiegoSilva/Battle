@@ -76,6 +76,21 @@ static void caixa(float x, float y, float w, float h)
     moldura(x - 3, y - 3, w + 6, h + 6, 3, TINTA);
     grad(x, y, w, h, RGBA(55, 35, 85, 110), RGBA(15, 10, 35, 118));
 }
+static void pausa_desenhar(void)
+{
+    static const char *op[3] = { "CONTINUAR", "REINICIAR", "SAIR AO MENU" };
+    int i;
+    rect(0, 0, 640, 448, RGBA(5, 5, 18, 185));
+    caixa(174, 112, 292, 226);
+    escrito("JOGO PAUSADO", 320, 140, 6, RGB(255, 205, 50));
+    for (i = 0; i < 3; i++) {
+        float y = 190 + i * 43;
+        if (i == pausa_item) moldura(204, y - 5, 232, 34, 3, RGB(255, 205, 50));
+        escrito(op[i], 320, y + 3, 4, i == pausa_item ? RGB(255, 220, 90) : RGB(245, 245, 255));
+    }
+    escrito("START PAUSA", 320, 318, 2, RGB(180, 180, 205));
+}
+
 static void exibir(float x, float pe, int i, float escala)   /* boneco parado no menu */
 {
     Fighter p = {0};
@@ -88,11 +103,12 @@ static void exibir(float x, float pe, int i, float escala)   /* boneco parado no
 #define QX(k) (171 + (k) * 76)
 static void seletor(void)
 {
-    static const char *nome[NKIT] = { "LUTADOR", "COWBOY", "COVEIRO", "DESASTRE" };
+    static const char *nome[NKIT] = { "LUTADOR", "COWBOY", "COVEIRO", "CHAPOLIN" };
     u64 branco = RGB(255, 255, 255), ouro = RGB(255, 205, 50);
     u64 lado[2] = { RGB(240, 75, 60), RGB(60, 140, 255) };
     int i, k;
-    escrito("ESCOLHA O PERSONAGEM", 320, 100, 3, branco);
+    escrito("SELECAO DE LUTADORES", 320, 91, 4, ouro);
+    escrito("ESQUERDA E DIREITA PARA ESCOLHER", 320, 115, 2, branco);
     for (k = 0; k < NKIT; k++) {                 /* os quadrados */
         float x = QX(k), y = 156;
         int dono = kit[0] == k ? 0 : kit[1] == k ? 1 : -1;
@@ -103,6 +119,7 @@ static void seletor(void)
         retrato(x + 35, y + 50, 1.45f, k, dono < 0 ? 0 : dono, 0);
         moldura(x, y, 70, 84, 2, RGB(160, 140, 190));
         escrito(nome[k], x + 35, 256, 2, dono >= 0 ? ouro : branco);
+        if (kit[0] == k && kit[1] == k) escrito("P1 P2", x + 35, 271, 2, ouro);
     }
     for (i = 0; i < 2; i++) {                    /* cursores */
         float x = QX(kit[i]), y = 156;
@@ -119,9 +136,11 @@ static void seletor(void)
         float x = i ? 476 : 24;
         caixa(x, 130, 140, 160);
         moldura(x, 130, 140, 160, linha_sel == i ? 4 : 2, lado[i]);
-        exibir(x + 70, 278, i, 1.8f);
+        exibir(x + 70, 278, kit[i], 1.8f);
         escrito(!i ? "JOGADOR 1" : jogadores == 1 ? "CPU" : "JOGADOR 2", x + 70, 296, 3,
                 linha_sel == i ? ouro : branco);
+        escrito(kit[i] == LUTADOR ? "ENERGIA" : kit[i] == COWBOY ? "PISTOLEIRO" :
+                kit[i] == COVEIRO ? "MORCEGOS" : "CHAPOLIN", x + 70, 310, 2, ouro);
     }
 }
 /* miniaturas das fases */
@@ -181,7 +200,7 @@ static void menu_desenhar(void)
     } else {
         static const char *aj[9] = { "TRIANGULO PULAR", "X BATER  3 SEGUIDOS FORTE",
             "NO AR  BAIXO E X", "QUADRADO ESPECIAL", "CIRCULO AGARRAR", "L1 DEFENDER",
-            "R1 TRANSFORMAR", "R2 SUPER OU GRITO", "SELECT VOLTA AO MENU" };
+            "R1 TRANSFORMAR ATE FORMA 3", "R2 PODER SO NA FORMA 3", "START PAUSAR  SELECT MENU" };
         caixa(100, 112, 440, 272);
         for (i = 0; i < 9; i++) centro(aj[i], 122 + i * 29, 4, branco);
         escrito("CIRCULO VOLTAR", 320, 400, 3, ouro);
